@@ -9,7 +9,7 @@
 
 どちらも `SKILL.md` の1ファイル。
 
-何をねらって作ったか、どう評価しているか、何を参照したかは、[docs/design.md](docs/design.md) に書いた。
+ねらいは [docs/design.md](docs/design.md) に書いた。
 
 ## 入れ方
 
