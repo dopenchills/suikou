@@ -9,6 +9,8 @@
 
 どちらも `SKILL.md` の1ファイル。
 
+何をねらって作ったか、どう評価しているか、何を参照したかは、[docs/design.md](docs/design.md) に書いた。
+
 ## 入れ方
 
 `skills/` の下のフォルダを、使っているエージェントがスキルを読み込むフォルダにコピーする。kaikou は最後に suikou を呼ぶので、kaikou を入れるなら suikou も入れる。
