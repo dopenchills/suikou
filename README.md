@@ -25,7 +25,7 @@ git clone https://github.com/dopenchills/suikou.git
 cp -R suikou/skills/suikou suikou/skills/kaikou ~/.claude/skills/
 ```
 
-「この文を推敲して」と頼むと suikou を、「この文章を改稿して」「構成から見直して」と頼むと kaikou を、エージェントが読んで文章を直す。
+「この文を推敲して」「校正して」と頼むと suikou を、「読みやすくして」「この文章を改稿して」「構成から見直して」と頼むと kaikou を、エージェントが読んで文章を直す。
 
 ## 更新について
 
