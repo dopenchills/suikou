@@ -17,4 +17,11 @@ kaikou（改稿）は、日本語の文章を、読み手が上から一度読�
 - [@IT: さらば、翻訳調の文章！](https://atmarkit.itmedia.co.jp/ait/articles/1003/23/news095.html)と[日本翻訳協会: 翻訳英文法公式集](https://www.jta-net.or.jp/useful_tools7.html)：翻訳調の直し方
 - [鹿野桂一郎: japanese-tech-writing](https://gist.github.com/k16shikano/fd287c3133457c4fd8f5601d34aa817d)：編集者が書いた、技術文書の文章の決まり
 - [出入国在留管理庁: やさしい日本語研修教材例 別冊ワーク集 書き言葉編](https://www.moj.go.jp/isa/content/001421914.pdf)：お知らせを構成から書き直した例
+- [nanaism: yomiyasu](https://github.com/nanaism/yomiyasu)（MIT ライセンス）：AI が書いた日本語を推敲するスキル。kaikou の「一文ごとに見るところ」のうち、次の6つは、yomiyasu 3.6.1 の指示と読み比べて足しました。例文の一部も yomiyasu のものを元にしています。著作権の表示は [NOTICE.md](../NOTICE.md) にあります
+  - 補助動詞と形式名詞の漢字
+  - 間を作るだけの読点
+  - 太字のラベルで始まる箇条書き
+  - 飾りの記号
+  - 比喩の動詞と擬人化
+  - 大げさな名詞
 - [論文: Reinhart ら 2025](https://arxiv.org/abs/2410.16107)：AI の文章は名詞化が多いことを数えた研究

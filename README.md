@@ -11,6 +11,8 @@
 
 ねらいは [docs/design.md](docs/design.md) に書いた。
 
+kaikou が実際の文章をどう直すかと、検証でどのくらいできたかは、[kaikou の機能と性能](https://dopenchills.github.io/suikou/)のページで見られる。別のスキル（yomiyasu）との比較と、使ったトークンと費用も載せている。
+
 以前あった suikou（推敲）、kouetsu（校閲）、honyakuchou（翻訳調）は外した。文ごとの直しは kaikou に入れた。前のスキルは、このリポジトリの履歴にある。
 
 ## 入れ方
@@ -34,6 +36,10 @@ cp -R suikou/skills/* ~/.claude/skills/
 ## 更新について
 
 作者は別の場所で開発し、このリポジトリにはときどき最新のスキルを反映する。プルリクエストは取り込まない。スキルへの要望や、スキルでうまく直らなかった文は、issue で知らせてほしい。
+
+## 謝辞
+
+kaikou の文ごとの直しの一部は、nanaism さんの [yomiyasu](https://github.com/nanaism/yomiyasu)（MIT ライセンス）に学んで足した。どの項目かは [docs/design.md](docs/design.md) に、著作権の表示は [NOTICE.md](NOTICE.md) にある。
 
 ## ライセンス
 

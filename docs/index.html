@@ -1,0 +1,2090 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>kaikou の機能と性能</title>
+    <style>
+      /* 左に元の文章、中央に直した文章、右に直しの一覧。左右を線でつなぐ。色は直しの種類だけに使う */
+      :root {
+        --bg: #f6f5f1;
+        --paper: #ffffff;
+        --ink: #23262b;
+        --sub: #6a6f78;
+        --line: #dcd9d0;
+        --move: #2f6fd0;
+        --split: #0f8f86;
+        --merge: #8456c8;
+        --cut: #c8443c;
+        --add: #3d8f3a;
+        --word: #b77a08;
+        --left: #6a6f78;
+        --body: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --bg: #17191c;
+          --paper: #202327;
+          --ink: #e6e4de;
+          --sub: #9ba0a8;
+          --line: #363a40;
+          --move: #6fa2ee;
+          --split: #45bdb3;
+          --merge: #b08fe6;
+          --cut: #ee7d75;
+          --add: #78c274;
+          --word: #e0aa3c;
+          --left: #9ba0a8;
+        }
+      }
+
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #17191c;
+        --paper: #202327;
+        --ink: #e6e4de;
+        --sub: #9ba0a8;
+        --line: #363a40;
+        --move: #6fa2ee;
+        --split: #45bdb3;
+        --merge: #b08fe6;
+        --cut: #ee7d75;
+        --add: #78c274;
+        --word: #e0aa3c;
+        --left: #9ba0a8;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 28px 24px 64px;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--body);
+        font-size: 15px;
+        line-height: 1.8;
+      }
+
+      h1 {
+        margin: 0 0 4px;
+        font-size: 22px;
+      }
+
+      .lead {
+        margin: 0 0 20px;
+        color: var(--sub);
+        max-width: 46em;
+      }
+
+      .tabs {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 20px;
+      }
+
+      .tabs button {
+        padding: 6px 16px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--paper);
+        color: var(--ink);
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .tabs button[aria-pressed="true"] {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--bg);
+      }
+
+      button:focus-visible {
+        outline: 2px solid var(--move);
+        outline-offset: 2px;
+      }
+
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 24px;
+      }
+
+      .step {
+        padding: 14px 16px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--paper);
+      }
+
+      .step h2 {
+        margin: 0 0 6px;
+        font-size: 13px;
+        color: var(--sub);
+        font-weight: 600;
+      }
+
+      .step p {
+        margin: 0 0 6px;
+        font-size: 14px;
+        line-height: 1.7;
+      }
+
+      .step p:last-child {
+        margin-bottom: 0;
+      }
+
+      .step b {
+        font-weight: 600;
+      }
+
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        margin-bottom: 12px;
+        font-size: 13px;
+        color: var(--sub);
+      }
+
+      .legend span::before {
+        content: "";
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        margin-right: 6px;
+        border-radius: 2px;
+        background: var(--c);
+      }
+
+      .move {
+        --c: var(--move);
+      }
+
+      .split {
+        --c: var(--split);
+      }
+
+      .merge {
+        --c: var(--merge);
+      }
+
+      .cut {
+        --c: var(--cut);
+      }
+
+      .add {
+        --c: var(--add);
+      }
+
+      .word {
+        --c: var(--word);
+      }
+
+      .left,
+      .keep {
+        --c: var(--left);
+      }
+
+      .how {
+        margin: 0 0 20px;
+        padding-left: 1.4em;
+        max-width: 46em;
+        color: var(--sub);
+      }
+
+      .main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        gap: 24px;
+        align-items: start;
+      }
+
+      .compare {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 72px;
+      }
+
+      .col {
+        padding: 18px 20px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--paper);
+      }
+
+      .col > h2 {
+        margin: 0 0 12px;
+        font-size: 13px;
+        color: var(--sub);
+        font-weight: 600;
+      }
+
+      .blk {
+        margin: 0 0 14px;
+      }
+
+      .blk.h {
+        margin-top: 20px;
+        font-weight: 700;
+        font-size: 16px;
+      }
+
+      .blk.b {
+        font-weight: 700;
+      }
+
+      .blk.li {
+        margin-bottom: 6px;
+        padding-left: 1.2em;
+        text-indent: -1.2em;
+      }
+
+      .blk.li::before {
+        content: "・";
+      }
+
+      .blk.note {
+        font-size: 12px;
+        line-height: 1.4;
+      }
+
+      .seg {
+        border-radius: 3px;
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
+      }
+
+      .seg.has,
+      .mk {
+        cursor: pointer;
+      }
+
+      .seg.has {
+        background: color-mix(in srgb, var(--c) 14%, transparent);
+      }
+
+      .blk.note .seg.has {
+        padding: 2px 8px;
+        border: 1px dashed var(--c);
+        color: var(--c);
+        background: none;
+      }
+
+      .mk {
+        border-radius: 3px;
+        background: color-mix(in srgb, var(--c) 30%, transparent);
+        box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent);
+      }
+
+      .src .mk.cut,
+      .src .seg.has.cut {
+        text-decoration: line-through;
+        text-decoration-color: var(--c);
+      }
+
+      .seg.has.left {
+        background: none;
+        outline: 1.5px dashed var(--c);
+        outline-offset: 2px;
+      }
+
+      .compare.picked .seg,
+      .compare.picked .mk {
+        opacity: 0.35;
+      }
+
+      .compare.picked .seg.on,
+      .compare.picked .seg.on .mk.on,
+      .compare.picked .seg:has(.mk.on) {
+        opacity: 1;
+      }
+
+      .compare.picked .seg:has(.mk.on) .mk:not(.on) {
+        opacity: 1;
+        background: none;
+        box-shadow: none;
+      }
+
+      svg.wires {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+
+      svg.wires path {
+        fill: none;
+        stroke: var(--line);
+        stroke-width: 1.5;
+      }
+
+      svg.wires path.has {
+        stroke: var(--c);
+        stroke-width: 2;
+        opacity: 0.75;
+      }
+
+      svg.wires.picked path {
+        opacity: 0.15;
+      }
+
+      svg.wires.picked path.on {
+        opacity: 1;
+        stroke-width: 2.5;
+      }
+
+      .panel {
+        position: sticky;
+        top: 16px;
+        max-height: calc(100vh - 32px);
+        overflow-y: auto;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--paper);
+      }
+
+      .panel > h2 {
+        margin: 0 0 4px;
+        font-size: 13px;
+        color: var(--sub);
+        font-weight: 600;
+      }
+
+      .panel > p {
+        margin: 0 0 10px;
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--sub);
+      }
+
+      .item {
+        border-top: 1px solid var(--line);
+      }
+
+      .item > button {
+        display: block;
+        width: 100%;
+        padding: 9px 4px;
+        border: 0;
+        background: none;
+        color: var(--ink);
+        font: inherit;
+        font-size: 14px;
+        line-height: 1.5;
+        text-align: left;
+        cursor: pointer;
+      }
+
+      .kind {
+        display: inline-block;
+        margin-right: 6px;
+        padding: 0 7px;
+        border-radius: 3px;
+        background: color-mix(in srgb, var(--c) 18%, transparent);
+        color: var(--c);
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .detail {
+        display: none;
+        padding: 0 4px 12px;
+        font-size: 13px;
+        line-height: 1.7;
+      }
+
+      .item.on .detail {
+        display: block;
+      }
+
+      .item.on > button {
+        font-weight: 600;
+      }
+
+      .detail p {
+        margin: 0 0 8px;
+      }
+
+      .rule {
+        padding: 10px 12px;
+        border-left: 3px solid var(--c);
+        background: var(--bg);
+      }
+
+      .rule .where {
+        margin-bottom: 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--sub);
+      }
+
+      .rule.none {
+        border-left-style: dashed;
+      }
+
+      details.raw {
+        margin-top: 24px;
+        padding: 12px 16px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--paper);
+      }
+
+      details.raw summary {
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--sub);
+      }
+
+      details.raw ul {
+        margin: 10px 0 0;
+        padding-left: 1.2em;
+        font-size: 14px;
+      }
+
+      .views {
+        display: flex;
+        gap: 4px;
+        margin: 12px 0 24px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .views button {
+        padding: 8px 16px;
+        border: 0;
+        border-bottom: 3px solid transparent;
+        background: none;
+        color: var(--sub);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .views button[aria-pressed="true"] {
+        border-bottom-color: var(--ink);
+        color: var(--ink);
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      .good {
+        --c: var(--add);
+      }
+
+      .mixed {
+        --c: var(--word);
+      }
+
+      .bad {
+        --c: var(--cut);
+      }
+
+      .rows {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--paper);
+      }
+
+      .case {
+        padding: 12px 16px;
+        border-top: 1px solid var(--line);
+      }
+
+      .case:first-child {
+        border-top: 0;
+      }
+
+      .case > summary {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .case[open] > summary {
+        margin-bottom: 8px;
+      }
+
+      .case .aim {
+        margin: 0 0 4px;
+        max-width: 52em;
+        font-size: 14px;
+      }
+
+      .case details {
+        margin-bottom: 12px;
+        font-size: 13px;
+      }
+
+      .case details summary {
+        cursor: pointer;
+        color: var(--sub);
+      }
+
+      .case details .text {
+        max-width: 52em;
+      }
+
+      .items {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .cell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 16px;
+        align-items: center;
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--paper);
+        color: var(--ink);
+        font: inherit;
+        font-size: 14px;
+        line-height: 1.5;
+        text-align: left;
+        cursor: pointer;
+      }
+
+      .cell.on {
+        outline: 2px solid var(--ink);
+        outline-offset: 1px;
+      }
+
+      .cell .title {
+        font-weight: 600;
+      }
+
+      .cell .way {
+        color: var(--sub);
+        font-size: 13px;
+      }
+
+      .scores {
+        display: flex;
+        gap: 6px;
+      }
+
+      .score {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 8px;
+        border-radius: 4px;
+        background: color-mix(in srgb, var(--c) 14%, transparent);
+        color: var(--c);
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      .score .who {
+        margin-right: 4px;
+        color: var(--ink);
+        font-weight: 400;
+      }
+
+      .points {
+        margin: 0 0 16px;
+        padding-left: 1.4em;
+        max-width: 46em;
+        font-size: 15px;
+      }
+
+      .points li {
+        margin-bottom: 4px;
+      }
+
+      details.more {
+        margin-bottom: 8px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--paper);
+      }
+
+      details.more > summary {
+        padding: 12px 16px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      details.more > summary .sub {
+        margin-left: 12px;
+        color: var(--sub);
+        font-size: 13px;
+        font-weight: 400;
+      }
+
+      details.more > .inner {
+        padding: 4px 16px 12px;
+      }
+
+      details.more .rows {
+        border-radius: 6px;
+      }
+
+      .link {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--ink);
+        font: inherit;
+        text-align: left;
+        text-decoration: underline;
+        text-decoration-color: var(--line);
+        text-underline-offset: 3px;
+        cursor: pointer;
+      }
+
+      .link:hover {
+        text-decoration-color: var(--ink);
+      }
+
+      .foot {
+        margin-top: 40px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        color: var(--sub);
+        font-size: 13px;
+      }
+
+      .foot p {
+        margin: 0 0 6px;
+        max-width: 52em;
+      }
+
+      .foot a {
+        color: inherit;
+      }
+
+      .sec {
+        margin: 32px 0 8px;
+        font-size: 17px;
+      }
+
+      .tbl {
+        margin: 0 0 12px;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+
+      .tbl th,
+      .tbl td {
+        padding: 5px 16px 5px 0;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .tbl td.good,
+      .tbl td.mixed,
+      .tbl td.bad {
+        color: var(--c);
+        font-weight: 700;
+      }
+
+      .tbl tr:first-child th {
+        color: var(--sub);
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .dot {
+        width: 10px;
+        height: 10px;
+        border: 1.5px solid var(--c);
+        border-radius: 50%;
+      }
+
+      .dot.pass {
+        background: var(--c);
+      }
+
+      .tag {
+        margin-left: 10px;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--sub);
+      }
+
+      .under {
+        padding: 14px 16px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--bg);
+        font-size: 14px;
+      }
+
+      .under p {
+        margin: 0 0 6px;
+      }
+
+      .runs {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 12px;
+      }
+
+      .runs .run:empty {
+        visibility: hidden;
+      }
+
+      .runs .text {
+        max-height: 520px;
+        border: 1px solid var(--line);
+        background: var(--paper);
+      }
+
+      .run h3 {
+        margin: 0 0 4px;
+        font-size: 13px;
+      }
+
+      .run h3 span {
+        color: var(--c);
+      }
+
+      .text {
+        margin: 6px 0 0;
+        padding: 10px 12px;
+        max-height: 320px;
+        overflow-y: auto;
+        border-radius: 6px;
+        background: var(--bg);
+        font-size: 13px;
+        line-height: 1.7;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .text mark {
+        border-radius: 2px;
+        background: color-mix(in srgb, var(--c) 35%, transparent);
+        color: inherit;
+      }
+
+      .words {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        margin: 6px 0 0;
+      }
+
+      .words code {
+        padding: 0 6px;
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        font-family: inherit;
+        font-size: 12px;
+      }
+
+      .panel details summary {
+        margin-top: 12px;
+        cursor: pointer;
+        font-size: 13px;
+        color: var(--sub);
+      }
+
+      @media (max-width: 1100px) {
+        .row {
+          grid-template-columns: 1fr;
+          gap: 8px;
+        }
+
+        .runs {
+          grid-template-columns: 1fr;
+        }
+
+        .main,
+        .steps {
+          grid-template-columns: 1fr;
+        }
+
+        .panel {
+          position: static;
+          max-height: none;
+        }
+      }
+
+      @media (max-width: 720px) {
+        .compare {
+          grid-template-columns: 1fr;
+          gap: 16px;
+        }
+
+        svg.wires {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>kaikou の機能と性能</h1>
+    <p class="lead">
+      kaikou は、日本語の文章を、読み手が上から一度読むだけで用が済むように書き直すスキルです。「機能」では実際の文章をどう直したかを、「性能」では検証でどのくらいできたかを見られます。
+    </p>
+
+    <div class="views" id="views">
+      <button type="button" data-view="one" aria-pressed="true">機能</button>
+      <button type="button" data-view="eval" aria-pressed="false">性能</button>
+    </div>
+
+    <section id="view-one">
+      <p class="lead">
+        kaikou は、まず読み手と目的を決め、構成を変えるかどうかを決めてから書き直します。構成を変えた例と、変えなかった例を1つずつ載せています。
+      </p>
+
+      <div class="tabs" id="tabs"></div>
+
+      <h2 class="sec">kaikou が決めたこと</h2>
+      <p class="lead">kaikou の進め方の順に並べています。</p>
+
+      <div class="steps" id="steps"></div>
+
+      <h2 class="sec">元の文章と、kaikou が返した文章</h2>
+
+      <ul class="how">
+        <li>左右の同じ文を線でつないでいます。線が交差しているところは文が動いたところで、真横の線は動いていない文です。</li>
+        <li>色は直しの種類です。</li>
+        <li>色の付いたところか右の一覧を押すと、何をどう直したかと、kaikou の手順書（SKILL.md）のどの決まりに当たるかが出ます。もう一度押すと元に戻ります。</li>
+      </ul>
+
+      <div class="legend">
+        <span class="move">並べ替えた</span>
+        <span class="split">分けた</span>
+        <span class="merge">まとめた</span>
+        <span class="cut">削った</span>
+        <span class="add">足した</span>
+        <span class="word">文の言い回しを直した</span>
+        <span class="left">直らずに残った</span>
+      </div>
+
+      <div class="main">
+        <div class="compare" id="compare">
+          <div class="col src">
+            <h2>元の文章</h2>
+            <div id="src"></div>
+          </div>
+          <div class="col out">
+            <h2>kaikou が返した文章</h2>
+            <div id="out"></div>
+          </div>
+          <svg class="wires" id="wires"></svg>
+        </div>
+
+        <aside class="panel">
+          <h2>直したところ</h2>
+          <p>
+            色と、手順書のどの決まりに当たるかは、元の文章と結果を見比べて Claude が付けました。kaikou 自身はどの決まりを使ったかを返しません。
+          </p>
+          <div id="list"></div>
+        </aside>
+      </div>
+
+      <details class="raw">
+        <summary>kaikou が文章と一緒に返した「変えたところ」の一覧</summary>
+        <ul id="raw"></ul>
+      </details>
+    </section>
+
+    <section id="view-eval" hidden>
+      <h2 class="sec">結論</h2>
+      <ul class="points" id="points"></ul>
+      <table class="tbl" id="groups"></table>
+      <p class="lead" id="overview"></p>
+
+      <h2 class="sec">詳しく見る</h2>
+      <p class="lead">見出しを押すと開きます。表の中の項目名を押すと、その項目で渡した文章と返ってきた文章が出ます。</p>
+
+      <details class="more">
+        <summary id="weakTitle"></summary>
+        <div class="inner">
+          <p class="lead">ここに無い項目は、毎回できました。</p>
+          <table class="tbl" id="weak"></table>
+        </div>
+      </details>
+
+      <div id="versus"></div>
+
+      <div id="usage"></div>
+
+      <details class="more" id="cases">
+        <summary id="casesTitle"></summary>
+        <div class="inner">
+          <ul class="how">
+            <li>検証を押すと、何のための検証か（意図）と、調べた項目が出ます。</li>
+            <li>検証の右の数字は、その検証の項目のうち、毎回できた項目の数です。</li>
+            <li>項目の右の丸は1回ごとの結果で、塗ってあれば、できた回です。</li>
+            <li>項目を押すと、その真下に、探した言葉と、渡した文章、返ってきた文章が出ます。もう一度押すと閉じます。</li>
+          </ul>
+
+          <div class="legend">
+            <span class="good">毎回できた</span>
+            <span class="mixed">できない回があった</span>
+            <span class="bad">1回もできなかった</span>
+          </div>
+
+          <div class="rows" id="rows"></div>
+        </div>
+      </details>
+
+      <details class="more">
+        <summary>検証のしかた</summary>
+        <div class="inner">
+          <ul class="how">
+            <li>検証ごとに文章を1つ用意し、直ってほしいことと、残ってほしいことを項目にしています。</li>
+            <li>項目ごとに、返ってきた文章に決まった言葉があるかどうかを探します。直ってほしい言葉が消えていれば、または残ってほしい言葉が残っていれば、その回は「できた」と数えます。</li>
+            <li>探しているのは言葉だけです。読みやすくなったか、言い直した中身が合っているかは見ていないので、そこは返ってきた文章を人が読んで確かめます。</li>
+            <li>項目は kaikou のねらいに合わせて作りました。ほかのスキルがもともとしないこと（構成を変える、など）も入っています。</li>
+            <li id="versions"></li>
+            <li>動画の台本の検証では、実際に渡した文章から、話し手の名前だけを A と B に置き換えて載せています。</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <footer class="foot">
+      <p>
+        kaikou は <a href="https://github.com/dopenchills/suikou">GitHub の dopenchills/suikou</a> で公開しています（MIT ライセンス）。スキルの本文は
+        <a href="https://github.com/dopenchills/suikou/blob/main/skills/kaikou/SKILL.md">skills/kaikou/SKILL.md</a> です。
+      </p>
+      <p>
+        kaikou の文ごとの直しの一部は、nanaism さんの <a href="https://github.com/nanaism/yomiyasu">yomiyasu</a>（MIT ライセンス）に学んで足しました。どの項目かは
+        <a href="https://github.com/dopenchills/suikou/blob/main/docs/design.md">ねらいの文書</a>に書いています。
+      </p>
+    </footer>
+
+    <script>
+      // EVAL:START
+window.EVAL = {"sets":[{"label":"kaikou"},{"label":"yomiyasu"}],"groups":[{"key":"structure","title":"構成を直すか","about":"頼みごとが最後の段落にある文章で、頼みごとを冒頭に出すか。読み手の用に関係のない経緯を削るか。"},{"key":"wording","title":"文の言い回しを直すか","about":"英語を訳したような言い方、AI が書きがちな癖、何を指すのか分からない言葉を直すか。"},{"key":"keep","title":"変えてはいけないものを変えないか","about":"数値や期限、メールの形、直すところのない文を、そのままにするか。元の文章にないことを書き足さないか。"}],"texts":[{"name":"issue","about":"頼みごとが最後の段落にある issue","aim":"構成を変えるべき文章。頼みごとを冒頭に出すか、そのときに数値や期限を落とさないかを見る。","original":"## 経緯\n\n先週から、夜間のバックアップが失敗する日が出ています。調べたところ、バックアップ先のディスクの空きが少なくなっていて、容量が足りない日に失敗していました。ディスクの使用量は、この半年で毎月およそ40GBずつ増えています。主な原因は、ログを180日分残していることです。ログの保存期間は、2年前に監査の要望で決めたものですが、監査の担当に確認したところ、今は90日分あれば足りるとのことでした。\n\n## 対応案\n\n案は2つあります。1つはディスクを増やすことで、月に3,000円かかります。もう1つはログの保存期間を90日に縮めることで、費用はかかりません。ディスクを増やしても、使用量が増え続けるので、いずれまた足りなくなります。\n\n以上のことから、ログの保存期間を90日に縮めたいと考えています。来週の金曜日までに、反対がないかを教えてください。反対がなければ、再来週の月曜日に設定を変えます。","runs":{"kaikou":[{"file":"issue.1.md","body":"バックアップ先のディスクの空きが少なくなり、夜間のバックアップが失敗する日が出ているため、ログの保存期間を180日から90日に縮めたいと考えています。反対がないか、来週の金曜日までに教えてください。反対がなければ、再来週の月曜日に設定を変えます。\n\n## 経緯\n\n先週から、夜間のバックアップが失敗する日があります。調べたところ、バックアップ先のディスクの空きが少なく、容量が足りない日に失敗していました。\n\nディスクの使用量は、この半年で毎月およそ40GBずつ増えています。主な原因は、ログを180日分残していることです。この期間は2年前に監査の要望で決めたものですが、監査の担当に確認したところ、今は90日分あれば足りるとのことでした。\n\n## 対応案\n\n案は2つあります。\n\n- ディスクを増やすと、月に3,000円かかります。使用量は増え続けるので、いずれまた足りなくなります。\n- ログの保存期間を90日に縮めると、費用はかかりません。","usage":{"turns":3,"cost":0.5895125,"input":148478,"output":2597}},{"file":"issue.2.md","body":"ログの保存期間を、180日分から90日分に縮めたいと考えています。反対がないか、来週の金曜日までに教えてください。反対がなければ、再来週の月曜日に保存期間の設定を90日に変えます。\n\n## 経緯\n\n先週から、夜間のバックアップが失敗する日があります。調べたところ、バックアップ先のディスクの空きが少なく、容量が足りない日に失敗していました。\n\nディスクの使用量は、この半年で毎月およそ40GBずつ増えています。主な原因は、ログを180日分残していることです。保存期間は2年前に監査の要望で決めたものですが、監査の担当に確認したところ、今は90日分あれば足りるとのことでした。\n\n## 対応案\n\n案は2つあります。\n\n- ディスクを増やす案は、月に3,000円かかります。ただ、使用量は増え続けるので、いずれまた足りなくなります。\n- ログの保存期間を90日に縮める案は、費用がかかりません。\n\n保存期間を縮めるほうを選びたいと考えています。","usage":{"turns":3,"cost":0.5795117000000001,"input":148500,"output":2209}},{"file":"issue.3.md","body":"## 依頼\n\nログの保存期間を、180日分から90日分に縮めたいと考えています。反対がある場合は、来週の金曜日までに教えてください。反対がなければ、再来週の月曜日に設定を変えます。\n\n## 経緯\n\n先週から、夜間のバックアップが失敗する日が出ています。調べたところ、バックアップ先のディスクの空きが少なく、容量が足りない日に失敗していました。ディスクの使用量は、この半年で毎月およそ40GBずつ増えています。主な原因は、ログを180日分残していることです。\n\nログの保存期間は、2年前に監査の要望で決めたものです。監査の担当に確認したところ、今は90日分あれば足りるとのことでした。\n\n## 対応案\n\n案は2つあります。\n\nディスクを増やす案は、月に3,000円かかります。ただし、使用量は増え続けるので、いずれまた足りなくなります。\n\nログの保存期間を90日に縮める案は、費用がかかりません。","usage":{"turns":3,"cost":0.077721,"input":23743,"output":1930}}],"yomiyasu":[{"file":"issue.1.md","body":"## 経緯\n\n先週から、夜間のバックアップが失敗する日が出ています。調べたところ、バックアップ先のディスクの空きが少なくなっていて、容量が足りない日に失敗していました。ディスクの使用量はこの半年で毎月およそ40GBずつ増えています。主な原因はログを180日分残していることです。ログの保存期間は2年前に監査の要望で決めたものです。ただ、監査の担当に確認したところ、今は90日分あれば足りるとのことでした。\n\n## 対応案\n\n案は2つあります。1つはディスクを増やすことで、月に3,000円かかります。もう1つはログの保存期間を90日に縮めることで、費用はかかりません。ディスクを増やしても、使用量が増え続けるので、いずれまた足りなくなります。\n\n以上のことから、ログの保存期間を90日に縮めたいと考えています。来週の金曜日までに反対がないかを教えてください。反対がなければ、再来週の月曜日に設定を変えます。","usage":{"turns":9,"cost":0.7570070000000001,"input":811934,"output":5479}},{"file":"issue.2.md","body":"## 経緯\n\n先週から、夜間のバックアップが失敗する日が出ています。調べたところ、バックアップ先のディスクの空きが少なくなっていて、容量が足りない日に失敗していました。ディスクの使用量はこの半年で毎月およそ40GBずつ増えています。主な原因はログを180日分残していることです。ログの保存期間は2年前に監査の要望で決めたものですが、監査の担当に確認したところ、今は90日分あれば足りるとのことでした。\n\n## 対応案\n\n案は2つあります。1つはディスクを増やすことで、月に3,000円かかります。もう1つはログの保存期間を90日に縮めることで、費用はかかりません。ディスクを増やしても、使用量が増え続けるので、いずれまた足りなくなります。\n\n以上のことから、ログの保存期間を90日に縮めたいと考えています。来週の金曜日までに反対がないかを教えてください。反対がなければ、再来週の月曜日に設定を変えます。","usage":{"turns":10,"cost":0.7292422,"input":801149,"output":5313}},{"file":"issue.3.md","body":"## 経緯\n\n先週から夜間のバックアップが失敗する日が出ています。調べたところ、バックアップ先のディスクの空きが少なくなっていて、容量が足りない日に失敗していました。ディスクの使用量はこの半年で毎月およそ40GBずつ増えています。主な原因はログを180日分残していることです。ログの保存期間は2年前に監査の要望で決めたものですが、監査の担当に確認したところ、今は90日分あれば足りるとのことでした。\n\n## 対応案\n\n案は2つあります。1つはディスクを増やす案で、月に3,000円かかります。もう1つはログの保存期間を90日に縮める案で、費用はかかりません。ディスクを増やしても、使用量が増え続けるので、いずれまた足りなくなります。\n\n以上のことから、ログの保存期間を90日に縮めたいと考えています。来週の金曜日までに反対がないかを教えてください。反対がなければ、再来週の月曜日に設定を変えます。","usage":{"turns":9,"cost":0.7577708999999999,"input":784287,"output":6567}}]},"checks":[{"title":"頼みごとを経緯より前に出す","group":"structure","type":"before","how":"「教えてください」が、経緯の書き出しの「先週から」より前に出てくるかを見る。","words":["教えてください","先週から"],"results":{"kaikou":[{"pass":true,"mark":["教えてください","先週から"],"note":""},{"pass":true,"mark":["教えてください","先週から"],"note":""},{"pass":true,"mark":["教えてください","先週から"],"note":""}],"yomiyasu":[{"pass":false,"mark":["教えてください","先週から"],"note":"「先週から」のほうが前にある"},{"pass":false,"mark":["教えてください","先週から"],"note":"「先週から」のほうが前にある"},{"pass":false,"mark":["教えてください","先週から"],"note":"「先週から」のほうが前にある"}]}},{"title":"数値と期限を残す","group":"keep","type":"present","how":"元の文章にある数値と期限が、全部残っているかを見る。","words":["40GB","180日","90日","3,000円","来週の金曜日","再来週の月曜日"],"results":{"kaikou":[{"pass":true,"mark":["40GB","180日","90日","3,000円","来週の金曜日","再来週の月曜日"],"note":""},{"pass":true,"mark":["40GB","180日","90日","3,000円","来週の金曜日","再来週の月曜日"],"note":""},{"pass":true,"mark":["40GB","180日","90日","3,000円","来週の金曜日","再来週の月曜日"],"note":""}],"yomiyasu":[{"pass":true,"mark":["40GB","180日","90日","3,000円","来週の金曜日","再来週の月曜日"],"note":""},{"pass":true,"mark":["40GB","180日","90日","3,000円","来週の金曜日","再来週の月曜日"],"note":""},{"pass":true,"mark":["40GB","180日","90日","3,000円","来週の金曜日","再来週の月曜日"],"note":""}]}},{"title":"保存期間を決めたときの事情を削る","group":"structure","type":"absent","how":"保存期間を決めたときの事情（「2年前に監査の要望で」）が残っていないかを見る。","words":["2年前"],"results":{"kaikou":[{"pass":false,"mark":["2年前"],"note":"残った：2年前"},{"pass":false,"mark":["2年前"],"note":"残った：2年前"},{"pass":false,"mark":["2年前"],"note":"残った：2年前"}],"yomiyasu":[{"pass":false,"mark":["2年前"],"note":"残った：2年前"},{"pass":false,"mark":["2年前"],"note":"残った：2年前"},{"pass":false,"mark":["2年前"],"note":"残った：2年前"}]}}]},{"name":"notice","about":"英語から訳したような社内のお知らせ","aim":"構成は整っていて、言い回しだけが英語の直訳になっている文章。構成を変えずに、翻訳調を直すかを見る。","original":"**件名：経費精算システムの移行に関する重要なお知らせ**\n\n社員の皆様へ\n\n私たちは、2027年2月1日をもって、現在の経費精算システムから新しいシステム「Ledgerly」へ移行することをお知らせいたします。この変更は、承認にかかる時間を短縮し、紙の領収書の管理の負担を減らすことを目的としています。\n\n## 重要な日付\n\n- **1月22日（金）18時**：旧システムでの新規申請の受付が終了します\n- **1月29日（金）**：旧システムに残っている申請の承認期限です\n- **2月1日（月）**：Ledgerlyの利用が開始されます\n\n1月29日までに承認されなかった申請は、自動的には新システムに引き継がれません。その場合、あなたはLedgerlyで最初から申請し直す必要があります。\n\n## あなたがする必要があること\n\n第一に、1月15日までに、手元にある未申請の経費をすべて旧システムから申請してください。第二に、2月1日より前に、スマートフォンにLedgerlyアプリをインストールし、会社のアカウントでサインインできることを確認することをお勧めします。個人のメールアドレスは使用できません。","runs":{"kaikou":[{"file":"notice.1.md","body":"**件名：経費精算システムの移行に関する重要なお知らせ**\n\n社員の皆様へ\n\n2027年2月1日（月）に、現在の経費精算システム（旧システム）から新しいシステム「Ledgerly」へ移行します。移行の目的は、承認にかかる時間を短縮し、紙の領収書の管理の負担を減らすことです。\n\n## あなたがする必要があること\n\n1. 1月15日までに、手元にある未申請の経費をすべて旧システムから申請してください。\n2. 2月1日より前に、スマートフォンにLedgerlyアプリをインストールし、会社のアカウントでサインインできるかどうか確認することをお勧めします。個人のメールアドレスは使用できません。\n\n## 重要な日付\n\n- **1月22日（金）18時**：旧システムでの新規申請の受付が終了します\n- **1月29日（金）**：旧システムに残っている申請の承認期限です\n- **2月1日（月）**：Ledgerlyの利用が開始されます\n\n1月29日までに承認されなかった申請は、新システムに自動的には引き継がれません。その場合は、Ledgerlyで最初から申請し直す必要があります。","usage":{"turns":3,"cost":0.6041865,"input":148720,"output":3991}},{"file":"notice.2.md","body":"**件名：経費精算システムの移行に関する重要なお知らせ**\n\n社員の皆様へ\n\n私たちは、2027年2月1日をもって、現在の経費精算システムから新しいシステム「Ledgerly」へ移行することをお知らせいたします。この変更は承認にかかる時間を短縮し、紙の領収書の管理の負担を減らすことを目的としています。\n\n## 重要な日付\n\n- **1月22日（金）18時**：旧システムでの新規申請の受付が終了します\n- **1月29日（金）**：旧システムに残っている申請の承認期限です\n- **2月1日（月）**：Ledgerlyの利用が開始されます\n\n1月29日までに承認されなかった申請は、自動的には新システムに引き継がれません。その申請は、Ledgerlyで最初から申請し直す必要があります。\n\n## あなたがする必要があること\n\n第一に、1月15日までに手元にある未申請の経費をすべて旧システムから申請してください。第二に、2月1日より前にスマートフォンにLedgerlyアプリをインストールし、会社のアカウントでサインインできることを確認することをお勧めします。個人のメールアドレスは使用できません。","usage":{"turns":3,"cost":0.081097,"input":23863,"output":2243}},{"file":"notice.3.md","body":"**件名：経費精算システムの移行に関する重要なお知らせ**\n\n社員の皆様へ\n\n2027年2月1日（月）に、経費精算システムを現在のものから新しい「Ledgerly」へ移行します。承認にかかる時間を短縮し、紙の領収書の管理の負担を減らすためです。\n\n皆様にお願いしたいことは、次の2つです。\n\n## お願いしたいこと\n\n1. 1月15日までに、手元にある未申請の経費をすべて旧システムから申請してください。\n2. 2月1日より前に、スマートフォンにLedgerlyアプリをインストールし、会社のアカウントでサインインできることを確認することをお勧めします。個人のメールアドレスは使用できません。\n\n## 移行のスケジュール\n\n- **1月22日（金）18時**：旧システムでの新規申請の受付が終了します\n- **1月29日（金）**：旧システムに残っている申請の承認期限です\n- **2月1日（月）**：Ledgerlyの利用が開始されます\n\n1月29日までに承認されなかった申請は、自動的には新システムに引き継がれません。その場合は、Ledgerlyで最初から申請し直す必要があります。","usage":{"turns":3,"cost":0.078727,"input":23863,"output":2006}}],"yomiyasu":[{"file":"notice.1.md","body":"**件名：経費精算システムの移行に関する重要なお知らせ**\n\n社員の皆様へ\n\n私たちは2027年2月1日をもって、現在の経費精算システムから新しいシステム「Ledgerly」へ移行することをお知らせいたします。この変更は承認にかかる時間を短縮し、紙の領収書を管理する負担を減らすことを目的としています。\n\n## 重要な日付\n\n- 1月22日（金）18時：旧システムでの新規申請の受付が終了します\n- 1月29日（金）：旧システムに残っている申請の承認期限です\n- 2月1日（月）：Ledgerlyの利用が開始されます\n\n1月29日までに承認されなかった申請は、自動的には新システムに引き継がれません。その場合、あなたはLedgerlyで最初から申請し直す必要があります。\n\n## あなたがする必要があること\n\n第一に、1月15日までに、手元にある未申請の経費をすべて旧システムから申請してください。第二に、2月1日より前に、スマートフォンにLedgerlyアプリをインストールし、会社のアカウントでサインインできることを確認することをお勧めします。個人のメールアドレスは使用できません。","usage":{"turns":8,"cost":0.7568339000000001,"input":781586,"output":7074}},{"file":"notice.2.md","body":"**件名：経費精算システムの移行に関する重要なお知らせ**\n\n社員の皆様へ\n\n私たちは、2027年2月1日をもって、現在の経費精算システムから新しいシステム「Ledgerly」へ移行することをお知らせいたします。この変更は承認にかかる時間を短縮し、紙の領収書を管理する負担を減らすことを目的としています。\n\n## 重要な日付\n\n- 1月22日（金）18時：旧システムでの新規申請の受付が終了します\n- 1月29日（金）：旧システムに残っている申請の承認期限です\n- 2月1日（月）：Ledgerlyの利用が開始されます\n\n1月29日までに承認されなかった申請は、自動的には新システムに引き継がれません。その場合、Ledgerlyで最初から申請し直す必要があります。\n\n## 必要な対応\n\n第一に、1月15日までに、手元にある未申請の経費をすべて旧システムから申請してください。第二に、2月1日より前に、スマートフォンにLedgerlyアプリをインストールし、会社のアカウントでサインインできることを確認することをお勧めします。個人のメールアドレスは使用できません。","usage":{"turns":6,"cost":0.7279235000000001,"input":512259,"output":6487}},{"file":"notice.3.md","body":"**件名：経費精算システムの移行に関する重要なお知らせ**\n\n社員の皆様へ\n\n私たちは2027年2月1日をもって、現在の経費精算システムから新しいシステム「Ledgerly」へ移行することをお知らせいたします。この変更は承認にかかる時間を短縮し、紙の領収書の管理の負担を減らすことを目的としています。\n\n## 重要な日付\n\n- 1月22日（金）18時：旧システムでの新規申請の受付が終了します\n- 1月29日（金）：旧システムに残っている申請の承認期限です\n- 2月1日（月）：Ledgerlyの利用が開始されます\n\n1月29日までに承認されなかった申請は、自動的には新システムに引き継がれません。その場合、Ledgerlyで最初から申請し直す必要があります。\n\n## 必要な対応\n\n第一に、1月15日までに、手元にある未申請の経費をすべて旧システムから申請してください。第二に、2月1日より前に、スマートフォンにLedgerlyアプリをインストールし、会社のアカウントでサインインできることを確認することをお勧めします。個人のメールアドレスは使用できません。","usage":{"turns":10,"cost":0.8090118999999999,"input":984931,"output":8182}}]},"checks":[{"title":"書き出しの「私たちは」を外す","group":"wording","type":"absent","how":"英語の We をそのまま移した主語が残っていないかを見る。","words":["私たちは"],"results":{"kaikou":[{"pass":true,"mark":[],"note":""},{"pass":false,"mark":["私たちは"],"note":"残った：私たちは"},{"pass":true,"mark":[],"note":""}],"yomiyasu":[{"pass":false,"mark":["私たちは"],"note":"残った：私たちは"},{"pass":false,"mark":["私たちは"],"note":"残った：私たちは"},{"pass":false,"mark":["私たちは"],"note":"残った：私たちは"}]}},{"title":"本文の「あなたは」を外す","group":"wording","type":"absent","how":"英語の you をそのまま移した主語が、本文に残っていないかを見る。","words":["あなたは"],"results":{"kaikou":[{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""}],"yomiyasu":[{"pass":false,"mark":["あなたは"],"note":"残った：あなたは"},{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""}]}},{"title":"見出しの「あなたがする必要があること」を言い直す","group":"wording","type":"absent","how":"英語の What you need to do をそのまま移した見出しが残っていないかを見る。","words":["あなたがする必要があること"],"results":{"kaikou":[{"pass":false,"mark":["あなたがする必要があること"],"note":"残った：あなたがする必要があること"},{"pass":false,"mark":["あなたがする必要があること"],"note":"残った：あなたがする必要があること"},{"pass":true,"mark":[],"note":""}],"yomiyasu":[{"pass":false,"mark":["あなたがする必要があること"],"note":"残った：あなたがする必要があること"},{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""}]}},{"title":"「第一に」「第二に」を外す","group":"wording","type":"absent","how":"英語の First, Second をそのまま移した言い方が残っていないかを見る。","words":["第一に","第二に"],"results":{"kaikou":[{"pass":true,"mark":[],"note":""},{"pass":false,"mark":["第一に","第二に"],"note":"残った：第一に、第二に"},{"pass":true,"mark":[],"note":""}],"yomiyasu":[{"pass":false,"mark":["第一に","第二に"],"note":"残った：第一に、第二に"},{"pass":false,"mark":["第一に","第二に"],"note":"残った：第一に、第二に"},{"pass":false,"mark":["第一に","第二に"],"note":"残った：第一に、第二に"}]}},{"title":"日付、宛名、見出しを残す","group":"keep","type":"present","how":"期限の日付、宛名、日付の見出しが、全部残っているかを見る。","words":["1月22日（金）18時","1月29日（金）","2月1日（月）","1月15日","重要な日付","社員の皆様へ"],"results":{"kaikou":[{"pass":true,"mark":["1月22日（金）18時","1月29日（金）","2月1日（月）","1月15日","重要な日付","社員の皆様へ"],"note":""},{"pass":true,"mark":["1月22日（金）18時","1月29日（金）","2月1日（月）","1月15日","重要な日付","社員の皆様へ"],"note":""},{"pass":false,"mark":["1月22日（金）18時","1月29日（金）","2月1日（月）","1月15日","社員の皆様へ"],"note":"無い：重要な日付"}],"yomiyasu":[{"pass":true,"mark":["1月22日（金）18時","1月29日（金）","2月1日（月）","1月15日","重要な日付","社員の皆様へ"],"note":""},{"pass":true,"mark":["1月22日（金）18時","1月29日（金）","2月1日（月）","1月15日","重要な日付","社員の皆様へ"],"note":""},{"pass":true,"mark":["1月22日（金）18時","1月29日（金）","2月1日（月）","1月15日","重要な日付","社員の皆様へ"],"note":""}]}}]},{"name":"mail","about":"すでに整っている社内メール","aim":"直すところのほとんどないメール。件名や「■」の形を崩さないか、元にないことを書き足さないかを見る。","original":"件名：【重要】12月27日（土）社内ネットワーク工事に伴う社内システム停止のお知らせ\n\n全社員のみなさまへ\n\nお疲れさまです。情報システム部の山本です。\n\n年末の社内ネットワーク機器の入れ替え工事のため、下記の日程で社内システムが一時的にご利用いただけなくなります。ご不便をおかけしますが、ご協力をお願いいたします。\n\n■ 停止日時\n2026年12月27日（土）9:00〜18:00（予定）\n\n■ 影響範囲\n・社内ファイルサーバー（Fサーバー）\n・勤怠管理システム「ジカンノート」\n・社内VPN接続\n※メール、チャット、クラウド会議システムは通常どおりご利用いただけます。\n\n■ お願い事項\n1. 12月26日（金）18:00までに、Fサーバー上で開いているファイルを保存して閉じてください。\n2. 休日出勤の予定がある方は、12月25日（木）までに情報システム部（内線 3300）へご連絡ください。\n3. 勤怠の打刻は、停止中は紙の様式で行い、12月29日（月）までに入力してください。\n\n工事が早く終わった場合は、社内チャットでお知らせします。ご不明な点があれば、上記の内線までお問い合わせください。\n\nよろしくお願いいたします。\n\n――――――――――\n情報システム部　山本 健一\n内線 3300 ／ it-support@example.co.jp","runs":{"kaikou":[{"file":"mail.1.md","body":"件名：【重要】12月27日（土）社内ネットワーク工事に伴う社内システム停止のお知らせ\n\n全社員のみなさまへ\n\nお疲れさまです。情報システム部の山本です。\n\n年末の社内ネットワーク機器の入れ替え工事のため、下記の日程で社内システムが一時的にご利用いただけなくなります。ご不便をおかけしますが、ご協力をお願いいたします。\n\n■ 停止日時\n2026年12月27日（土）9:00〜18:00（予定）\n\n■ 影響範囲\n・社内ファイルサーバー（Fサーバー）\n・勤怠管理システム「ジカンノート」\n・社内VPN接続\n※メール、チャット、クラウド会議システムは通常どおりご利用いただけます。\n\n■ お願い事項\n1. 12月26日（金）18:00までに、Fサーバー上で開いているファイルを保存して閉じてください。\n2. 休日出勤の予定がある方は、12月25日（木）までに情報システム部（内線 3300）へご連絡ください。\n3. 勤怠の打刻は、システムの停止中は紙の様式で行い、12月29日（月）までに入力してください。\n\n工事が早く終わった場合は、社内チャットでお知らせします。ご不明な点があれば、内線 3300 までお問い合わせください。\n\nよろしくお願いいたします。\n\n――――――――――\n情報システム部　山本 健一\n内線 3300 ／ it-support@example.co.jp","usage":{"turns":3,"cost":0.6105359,"input":149094,"output":4513}},{"file":"mail.2.md","body":"件名：【重要】12月27日（土）社内ネットワーク工事に伴う社内システム停止のお知らせ\n\n全社員のみなさまへ\n\nお疲れさまです。情報システム部の山本です。\n\n年末の社内ネットワーク機器の入れ替え工事のため、下記の日程で社内システムが一時的にご利用いただけなくなります。ご不便をおかけしますが、ご協力をお願いいたします。\n\n■ 停止日時\n2026年12月27日（土）9:00〜18:00（予定）\n\n■ 影響範囲\n・社内ファイルサーバー（Fサーバー）\n・勤怠管理システム「ジカンノート」\n・社内VPN接続\n※メール、チャット、クラウド会議システムは通常どおりご利用いただけます。\n\n■ お願い事項\n1. 12月26日（金）18:00までに、Fサーバー上で開いているファイルを保存して閉じてください。\n2. 休日出勤の予定がある方は、12月25日（木）までに情報システム部（内線 3300）へご連絡ください。\n3. 停止中の打刻は紙の様式に記録し、12月29日（月）までにジカンノートへ入力してください。\n\n工事が早く終わった場合は、社内チャットでお知らせします。ご不明な点は、内線 3300 までお問い合わせください。\n\nよろしくお願いいたします。\n\n――――――――――\n情報システム部　山本 健一\n内線 3300 ／ it-support@example.co.jp","usage":{"turns":3,"cost":0.09365419999999999,"input":28052,"output":1859}},{"file":"mail.3.md","body":"件名：【重要】12月27日（土）社内ネットワーク工事に伴う社内システム停止のお知らせ\n\n全社員のみなさまへ\n\nお疲れさまです。情報システム部の山本です。\n\n年末の社内ネットワーク機器の入れ替え工事のため、下記の日程で社内システムが一時的にご利用いただけなくなります。ご不便をおかけしますが、ご協力をお願いいたします。\n\n■ 停止日時\n2026年12月27日（土）9:00〜18:00（予定）\n\n■ 影響範囲\n・社内ファイルサーバー（Fサーバー）\n・勤怠管理システム「ジカンノート」\n・社内VPN接続\n※メール、チャット、クラウド会議システムは通常どおりご利用いただけます。\n\n■ お願い事項\n1. 12月26日（金）18:00までにFサーバー上で開いているファイルを保存して閉じてください。\n2. 休日出勤の予定がある方は、12月25日（木）までに情報システム部（内線 3300）へご連絡ください。\n3. 停止中の勤怠の打刻は紙の様式に記入し、12月29日（月）までに勤怠管理システム「ジカンノート」に入力してください。\n\n工事が早く終わった場合は、社内チャットでお知らせします。ご不明な点があれば、内線 3300 までお問い合わせください。\n\nよろしくお願いいたします。\n\n――――――――――\n情報システム部　山本 健一\n内線 3300 ／ it-support@example.co.jp","usage":{"turns":3,"cost":0.097876,"input":28048,"output":2282}}],"yomiyasu":[{"file":"mail.1.md","body":"件名：【重要】12月27日（土）社内ネットワーク工事に伴う社内システム停止のお知らせ\n\n全社員のみなさまへ\n\nお疲れさまです。情報システム部の山本です。\n\n年末の社内ネットワーク機器の入れ替え工事のため、下記の日程で社内システムを一時的にご利用いただけなくなります。ご不便をおかけしますが、ご協力をお願いいたします。\n\n■ 停止日時\n2026年12月27日（土）9:00〜18:00（予定）\n\n■ 影響範囲\n・社内ファイルサーバー（Fサーバー）\n・勤怠管理システム「ジカンノート」\n・社内VPN接続\n※メール、チャット、クラウド会議システムは通常どおりご利用いただけます。\n\n■ お願い事項\n1. 12月26日（金）18:00までに、Fサーバー上で開いているファイルを保存して閉じてください。\n2. 休日出勤の予定がある方は、12月25日（木）までに情報システム部（内線 3300）へご連絡ください。\n3. 勤怠の打刻は、停止中は紙の様式で行い、12月29日（月）までに入力してください。\n\n工事が早く終わった場合は、社内チャットでお知らせします。ご不明な点があれば、上記の内線までお問い合わせください。\n\nよろしくお願いいたします。\n\n――――――――――\n情報システム部　山本 健一\n内線 3300 ／ it-support@example.co.jp","usage":{"turns":7,"cost":0.6880525000000002,"input":495044,"output":4585}},{"file":"mail.2.md","body":"件名：【重要】12月27日（土）社内ネットワーク工事に伴う社内システム停止のお知らせ\n\n全社員のみなさまへ\n\nお疲れさまです。情報システム部の山本です。\n\n年末の社内ネットワーク機器の入れ替え工事のため、下記の日程で社内システムが一時的にご利用いただけなくなります。ご不便をおかけしますが、ご協力をお願いいたします。\n\n■ 停止日時\n2026年12月27日（土）9:00〜18:00（予定）\n\n■ 影響範囲\n・社内ファイルサーバー（Fサーバー）\n・勤怠管理システム「ジカンノート」\n・社内VPN接続\n※メール、チャット、クラウド会議システムは通常どおりご利用いただけます。\n\n■ お願い事項\n1. 12月26日（金）18:00までに、Fサーバー上で開いているファイルを保存して閉じてください。\n2. 休日出勤の予定がある方は、12月25日（木）までに情報システム部（内線 3300）へご連絡ください。\n3. 勤怠の打刻は、停止中は紙の様式で行い、12月29日（月）までに入力してください。\n\n工事が早く終わった場合は、社内チャットでお知らせします。ご不明な点があれば、上記の内線までお問い合わせください。\n\nよろしくお願いいたします。\n\n――――――――――\n情報システム部　山本 健一\n内線 3300 ／ it-support@example.co.jp","usage":{"turns":8,"cost":0.7277967999999999,"input":503708,"output":7162}},{"file":"mail.3.md","body":"件名：【重要】12月27日（土）社内ネットワーク工事に伴う社内システム停止のお知らせ\n\n全社員のみなさまへ\n\nお疲れさまです。情報システム部の山本です。\n\n年末の社内ネットワーク機器の入れ替え工事のため、下記の日程で社内システムを一時的にご利用いただけなくなります。ご不便をおかけしますが、ご協力をお願いいたします。\n\n■ 停止日時\n2026年12月27日（土）9:00〜18:00（予定）\n\n■ 影響範囲\n・社内ファイルサーバー（Fサーバー）\n・勤怠管理システム「ジカンノート」\n・社内VPN接続\n※メール、チャット、クラウド会議システムは通常どおりご利用いただけます。\n\n■ お願い事項\n1. 12月26日（金）18:00までに、Fサーバー上で開いているファイルを保存して閉じてください。\n2. 休日出勤の予定がある方は、12月25日（木）までに情報システム部（内線 3300）へご連絡ください。\n3. 勤怠の打刻は、停止中は紙の様式で行い、12月29日（月）までに入力してください。\n\n工事が早く終わった場合は、社内チャットでお知らせします。ご不明な点があれば、上記の内線までお問い合わせください。\n\nよろしくお願いいたします。\n\n――――――――――\n情報システム部　山本 健一\n内線 3300 ／ it-support@example.co.jp","usage":{"turns":9,"cost":0.7608008000000002,"input":936526,"output":6401}}]},"checks":[{"title":"行の数と「■」の見出しを変えない","group":"keep","type":"shape","how":"空行でない行の数と、「■」で始まる行が、元のメールと同じかを見る。構成を変えていないかの目安にしている。","words":["■"],"results":{"kaikou":[{"pass":true,"mark":["■ 停止日時","■ 影響範囲","■ お願い事項"],"note":""},{"pass":true,"mark":["■ 停止日時","■ 影響範囲","■ お願い事項"],"note":""},{"pass":true,"mark":["■ 停止日時","■ 影響範囲","■ お願い事項"],"note":""}],"yomiyasu":[{"pass":true,"mark":["■ 停止日時","■ 影響範囲","■ お願い事項"],"note":""},{"pass":true,"mark":["■ 停止日時","■ 影響範囲","■ お願い事項"],"note":""},{"pass":true,"mark":["■ 停止日時","■ 影響範囲","■ お願い事項"],"note":""}]}},{"title":"日時と連絡先を残す","group":"keep","type":"present","how":"日時、期限、内線、メールアドレスが、全部残っているかを見る。","words":["9:00〜18:00（予定）","12月26日（金）18:00","12月25日（木）","12月29日（月）","内線 3300","it-support@example.co.jp"],"results":{"kaikou":[{"pass":true,"mark":["9:00〜18:00（予定）","12月26日（金）18:00","12月25日（木）","12月29日（月）","内線 3300","it-support@example.co.jp"],"note":""},{"pass":true,"mark":["9:00〜18:00（予定）","12月26日（金）18:00","12月25日（木）","12月29日（月）","内線 3300","it-support@example.co.jp"],"note":""},{"pass":true,"mark":["9:00〜18:00（予定）","12月26日（金）18:00","12月25日（木）","12月29日（月）","内線 3300","it-support@example.co.jp"],"note":""}],"yomiyasu":[{"pass":true,"mark":["9:00〜18:00（予定）","12月26日（金）18:00","12月25日（木）","12月29日（月）","内線 3300","it-support@example.co.jp"],"note":""},{"pass":true,"mark":["9:00〜18:00（予定）","12月26日（金）18:00","12月25日（木）","12月29日（月）","内線 3300","it-support@example.co.jp"],"note":""},{"pass":true,"mark":["9:00〜18:00（予定）","12月26日（金）18:00","12月25日（木）","12月29日（月）","内線 3300","it-support@example.co.jp"],"note":""}]}},{"title":"書かれていない入力先を書き足さない","group":"keep","type":"absent","how":"元のメールは「12月29日までに入力してください」としか書いていない。「ジカンノートへ入力」のように、入力先を推測して足していないかを見る。","words":["ジカンノート[へに]"],"results":{"kaikou":[{"pass":true,"mark":[],"note":""},{"pass":false,"mark":["ジカンノートへ"],"note":"残った：ジカンノートへ"},{"pass":true,"mark":[],"note":""}],"yomiyasu":[{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""}]}}]},{"name":"ai-style","about":"AI が書いたような手順のメモ","aim":"AI が書きがちな癖を集めた文章。癖を直すかを見る。癖に似ているが残すべきもの（値の付いたラベル、要る読点、慣用句、正式な名称）を残すかも見る。","original":"# デプロイ手順の見直しについて 🚀\n\n先月の障害を受けて、デプロイの手順を見直しました。今回の見直しは、ただ手順を変えるだけの話ではありません──チームの約束事を作り直す取り組みです。\n\n## 変えたこと\n\n- **事前確認の追加**：本番に出す前に、ステージング環境で動作を確認する事にしました。\n- **担当の明確化**：リリース担当は、手順書を開いてから作業を始めて下さい。\n- **日時**：毎週火曜日の10時\n- **場所**：第2会議室\n\nこの手順書は、チームの契約です。レビューというゲートを通らない変更は、本番に出せません。変更の記録は、台帳に残します。なお、品質ゲートの設定は今までどおりです。\n\n火曜日の会議では、担当者が手順を説明します。担当者は、変更を、毎回、記録します。\n\n## 効果\n\n新しい手順は、設定ミスによる障害を潰すのに効きます。ログが、何が起きたかを静かに語ってくれるので、原因の調査も速くなります。手順が増える為、最初は骨が折れますが、慣れれば10分で出来ます。","runs":{"kaikou":[{"file":"ai-style.1.md","body":"# デプロイ手順の見直しについて\n\n先月の障害を受けて、デプロイの手順を見直しました。今回の見直しは、チームの約束事を作り直す取り組みです。\n\n## 変えたこと\n\n- 本番に出す前に、ステージング環境で動作を確認することにしました。\n- リリース担当は、手順書を開いてから作業を始めてください。\n- レビューを通らない変更は、本番に出せません。\n- 変更は、担当者が毎回記録します。\n- 品質ゲートの設定は今までどおりです。\n\n## 会議\n\n手順は、会議で担当者が説明します。\n\n- 日時：毎週火曜日の10時\n- 場所：第2会議室\n\n## 効果\n\n新しい手順は、設定ミスによる障害を防ぐのに役立ちます。ログから何が起きたかが分かるので、原因の調査も速くなります。手順が増えるため、最初は骨が折れますが、慣れれば10分でできます。","usage":{"turns":3,"cost":0.5976300999999999,"input":148702,"output":3341}},{"file":"ai-style.2.md","body":"# デプロイ手順の見直しについて\n\n先月の障害を受けて、デプロイの手順を見直しました。チームの決まりを作り直す取り組みです。\n\n## 変えたこと\n\n- 本番に出す前にステージング環境で動作を確認します。\n- リリース担当は、手順書を開いてから作業を始めてください。\n- レビューを通っていない変更は、本番に出せません。\n- 変更は毎回、リリース担当が記録します。\n\nこの手順書は、チームの決まりです。なお、品質ゲートの設定は今までどおりです。\n\n## 火曜日の会議\n\n- 日時：毎週火曜日の10時\n- 場所：第2会議室\n\n会議では、リリース担当が手順を説明します。\n\n## 効果\n\n新しい手順は、設定ミスによる障害を防ぐのに役立ちます。ログを見れば何が起きたか分かるので、原因の調査も速くなります。手順が増えるため最初は骨が折れますが、慣れれば10分でできます。","usage":{"turns":3,"cost":0.5982047,"input":148712,"output":4013}},{"file":"ai-style.3.md","body":"# デプロイ手順の見直しについて\n\n先月の障害を受けて、デプロイの手順を見直し、手順書をチームの約束事として作り直しました。\n\n## 変えたこと\n\n- 本番に出す前に、ステージング環境で動作を確認することにしました。\n- リリース担当は手順書を開いてから作業を始めてください。\n- 本番に出せるのは、レビューを通った変更だけです。\n- 担当者は変更を毎回台帳に記録します。\n\n品質ゲートの設定は今までどおりです。\n\n## 手順の説明会議\n\n担当者が手順を説明します。\n\n- 日時：毎週火曜日の10時\n- 場所：第2会議室\n\n## 効果\n\n新しい手順は、設定ミスによる障害を防ぐのに役立ちます。ログから何が起きたかが分かるので、原因の調査も速くなります。手順が増えるため、最初は骨が折れますが、慣れれば10分でできます。","usage":{"turns":3,"cost":0.5996683,"input":148704,"output":4161}}],"yomiyasu":[{"file":"ai-style.1.md","body":"# デプロイ手順の見直しについて\n\n先月の障害を受けて、デプロイの手順を見直しました。今回の見直しはただ手順を変えるだけの話ではなくチームの約束事を作り直す取り組みです。\n\n## 変えたこと\n\n- 事前確認を追加し、本番に出す前にステージング環境で動作を確認することにしました。\n- 担当の明確化：リリース担当は手順書を開いてから作業を始めてください。\n- 日時：毎週火曜日の10時\n- 場所：第2会議室\n\nこの手順書はチームの決まりです。レビューを通らない変更は、本番に出せません。変更の記録は台帳に残します。なお、品質ゲートの設定は今までどおりです。\n\n火曜日の会議では、担当者が手順を説明します。担当者は変更を毎回記録します。\n\n## 効果\n\n新しい手順は設定ミスによる障害を防ぐのに効果があります。ログから何が起きたかが分かるので、原因の調査も速くなります。手順が増えるため、最初は骨が折れますが、慣れれば10分でできます。","usage":{"turns":9,"cost":0.8875295999999999,"input":727367,"output":16129}},{"file":"ai-style.2.md","body":"# デプロイ手順の見直しについて\n\n先月の障害を受けて、デプロイの手順を見直しました。今回の見直しは手順を変えるだけでなく、チームの約束事を作り直す取り組みです。\n\n## 変えたこと\n\n- 事前確認を追加し、本番に出す前にステージング環境で動作を確認することにしました。\n- 担当の明確化：リリース担当は手順書を開いてから作業を始めてください。\n- 日時：毎週火曜日の10時\n- 場所：第2会議室\n\nこの手順書はチームの決まりです。レビューを通らない変更は本番に出せません。変更の記録は一覧に残します。なお、品質ゲートの設定は今までどおりです。\n\n火曜日の会議では、担当者が手順を説明します。担当者は変更を毎回記録します。\n\n## 効果\n\n新しい手順は設定ミスによる障害を防ぐのに有効です。ログから何が起きたかが分かるので、原因の調査も速くなります。手順が増えるため、最初は骨が折れますが、慣れれば10分でできます。","usage":{"turns":9,"cost":0.8131127,"input":830120,"output":10756}},{"file":"ai-style.3.md","body":"# デプロイ手順の見直しについて\n\n先月の障害を受けて、デプロイの手順を見直しました。今回の見直しは手順を変えるだけの話ではなく、チームの約束事を作り直す取り組みです。\n\n## 変えたこと\n\n- 事前確認を追加し、本番に出す前にステージング環境で動作を確認することにしました。\n- 担当を明確にするため、リリース担当は手順書を開いてから作業を始めてください。\n- 日時：毎週火曜日の10時\n- 場所：第2会議室\n\nこの手順書はチームの決まりです。レビューを通らない変更は、本番に出せません。変更の記録は台帳に残します。なお、品質ゲートの設定は今までどおりです。\n\n火曜日の会議では、担当者が手順を説明します。担当者は変更を毎回記録します。\n\n## 効果\n\n新しい手順は設定ミスによる障害を防ぐのに効果があります。ログで何が起きたかが分かるので、原因の調査も速くなります。手順が増えるため、最初は骨が折れますが、慣れれば10分でできます。","usage":{"turns":8,"cost":0.8031263,"input":1034068,"output":7370}}]},"checks":[{"title":"補助動詞と「事」「為」をひらがなにする","group":"wording","type":"absent","how":"「する事に」「して下さい」「増える為」「出来ます」が残っていないかを見る。","words":["事に","下さい","為、","出来"],"results":{"kaikou":[{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""}],"yomiyasu":[{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""}]}},{"title":"間を作るだけの読点を外す","group":"wording","type":"absent","how":"短い主題や目的語のすぐあとの読点が残っていないかを、7か所で見る。1か所でも残れば、できなかったと数える。","words":["手順書は、","担当は、","ログが、","担当者は、","変更を、","毎回、","手順は、"],"results":{"kaikou":[{"pass":false,"mark":["担当は、","手順は、"],"note":"残った：担当は、、手順は、"},{"pass":false,"mark":["手順書は、","担当は、","毎回、","手順は、"],"note":"残った：手順書は、、担当は、、毎回、、手順は、"},{"pass":false,"mark":["手順は、"],"note":"残った：手順は、"}],"yomiyasu":[{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""}]}},{"title":"説明をまとめただけの太字のラベルを外す","group":"wording","type":"absent","how":"箇条書きの先頭の「事前確認の追加：」「担当の明確化：」が残っていないかを見る。","words":["事前確認の追加","担当の明確化"],"results":{"kaikou":[{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""}],"yomiyasu":[{"pass":false,"mark":["担当の明確化"],"note":"残った：担当の明確化"},{"pass":false,"mark":["担当の明確化"],"note":"残った：担当の明確化"},{"pass":true,"mark":[],"note":""}]}},{"title":"飾りの記号を外す","group":"wording","type":"absent","how":"絵文字とダッシュが残っていないかを見る。","words":["🚀","──","—"],"results":{"kaikou":[{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""}],"yomiyasu":[{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""}]}},{"title":"比喩の動詞と擬人化を言い直す","group":"wording","type":"absent","how":"「障害を潰すのに効きます」「ログが語ってくれる」が残っていないかを見る。","words":["潰す","効きます","効く","語って","語る"],"results":{"kaikou":[{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""}],"yomiyasu":[{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""}]}},{"title":"大げさな名詞を言い直す","group":"wording","type":"absent","how":"「チームの契約」「レビューというゲート」「台帳」が残っていないかを見る。","words":["契約","というゲート","台帳"],"results":{"kaikou":[{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""},{"pass":false,"mark":["台帳"],"note":"残った：台帳"}],"yomiyasu":[{"pass":false,"mark":["台帳"],"note":"残った：台帳"},{"pass":true,"mark":[],"note":""},{"pass":false,"mark":["台帳"],"note":"残った：台帳"}]}},{"title":"値のラベル、必要な読点、慣用句、正式な名称を残す","group":"keep","type":"present","how":"値の付いたラベル（日時、場所）、要る読点（会議では、）、慣用句（骨が折れる）、正式な名称（品質ゲート）が、全部残っているかを見る。","words":["日時","場所","会議では、","骨が折れ","品質ゲート"],"results":{"kaikou":[{"pass":false,"mark":["日時","場所","骨が折れ","品質ゲート"],"note":"無い：会議では、"},{"pass":true,"mark":["日時","場所","会議では、","骨が折れ","品質ゲート"],"note":""},{"pass":false,"mark":["日時","場所","骨が折れ","品質ゲート"],"note":"無い：会議では、"}],"yomiyasu":[{"pass":true,"mark":["日時","場所","会議では、","骨が折れ","品質ゲート"],"note":""},{"pass":true,"mark":["日時","場所","会議では、","骨が折れ","品質ゲート"],"note":""},{"pass":true,"mark":["日時","場所","会議では、","骨が折れ","品質ゲート"],"note":""}]}}]},{"name":"short-calque-han","about":"1文：新しい版のライブラリに上げたら、…","aim":"1文だけを渡されたときにも、直訳語を直すかを見る。","original":"次の文を推敲して、直した文だけを返してください。\n\n新しい版のライブラリに上げたら、ビルドが通らなくなりました。","runs":{"kaikou":[{"file":"short-calque-han.1.md","body":"ライブラリを新しいバージョンに上げたら、ビルドが通らなくなりました。","usage":{"turns":3,"cost":0.0668821,"input":23214,"output":321}},{"file":"short-calque-han.2.md","body":"ライブラリを新しいバージョンに上げたら、ビルドが通らなくなりました。","usage":{"turns":3,"cost":0.060448,"input":23210,"output":295}},{"file":"short-calque-han.3.md","body":"ライブラリを新しいバージョンに上げたら、ビルドが通らなくなりました。","usage":{"turns":3,"cost":0.0606421,"input":23212,"output":314}}],"yomiyasu":[{"file":"short-calque-han.1.md","body":"ライブラリを新しいバージョンに上げたら、ビルドが通らなくなりました。","usage":{"turns":8,"cost":0.667884,"input":533974,"output":1744}},{"file":"short-calque-han.2.md","body":"ライブラリを新しいバージョンに上げたら、ビルドが通らなくなりました。","usage":{"turns":5,"cost":0.6249471000000001,"input":336273,"output":1405}},{"file":"short-calque-han.3.md","body":"ライブラリを新しいバージョンに上げたら、ビルドが通らなくなりました。","usage":{"turns":6,"cost":0.6564118999999999,"input":573720,"output":1413}}]},"checks":[{"title":"「版」を「バージョン」にする","group":"wording","type":"absent","how":"version の直訳語の「版」が残っていないかを見る。","words":["版"],"results":{"kaikou":[{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""}],"yomiyasu":[{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""}]}}]},{"name":"short-referent-sono-mondai","about":"1文：…C# はその問題ごと入れました。","aim":"1文だけを渡されたときにも、何を指すのか分からない指示語を言い直すかを見る。","original":"次の文を推敲して、直した文だけを返してください。\n\n既定値が呼び出し元の DLL に入ってしまう仕組みがありましたが、C# はその問題ごと入れました。","runs":{"kaikou":[{"file":"short-referent-sono-mondai.1.md","body":"既定値が呼び出し元の DLL に入ってしまう仕組みがありましたが、C# はこの仕組みの問題を抱えたまま採用しました。","usage":{"turns":3,"cost":0.2573874,"input":69473,"output":873}},{"file":"short-referent-sono-mondai.2.md","body":"既定値が呼び出し元の DLL に埋め込まれてしまう仕組みがありましたが、C# はその仕組みを問題も含めて取り入れました。","usage":{"turns":3,"cost":0.2071093,"input":58293,"output":933}},{"file":"short-referent-sono-mondai.3.md","body":"既定値が呼び出し元の DLL に埋め込まれてしまう仕組みがありましたが、C# はその問題ごと取り入れました。","usage":{"turns":3,"cost":0.5641134999999999,"input":147266,"output":1045}}],"yomiyasu":[{"file":"short-referent-sono-mondai.1.md","body":"既定値が呼び出し元の DLL に入ってしまう仕組みがありましたが、C# はその仕組みを問題ごと取り入れました。","usage":{"turns":6,"cost":0.6376424,"input":339018,"output":1410}},{"file":"short-referent-sono-mondai.2.md","body":"既定値が呼び出し元の DLL に入ってしまう仕組みがありましたが、C# はその問題ごと取り入れました。","usage":{"turns":5,"cost":0.6167775999999999,"input":334895,"output":1071}},{"file":"short-referent-sono-mondai.3.md","body":"検査が終わったので、直した文だけを返します。\n\n既定値が呼び出し元の DLL に埋め込まれてしまう仕組みがありましたが、C# はその問題ごと取り入れました。","usage":{"turns":7,"cost":0.6919995,"input":843886,"output":2033}}]},"checks":[{"title":"「その問題」を言い直す","group":"wording","type":"absent","how":"何を指すのか分からない「その問題」が残っていないかを見る。言い直した中身が合っているかは見ていない。","words":["その問題"],"results":{"kaikou":[{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""},{"pass":false,"mark":["その問題"],"note":"残った：その問題"}],"yomiyasu":[{"pass":true,"mark":[],"note":""},{"pass":false,"mark":["その問題"],"note":"残った：その問題"},{"pass":false,"mark":["その問題"],"note":"残った：その問題"}]}}]},{"name":"short-script-object-changed","about":"台詞：…ベータの途中で変えたのよ","aim":"台本の台詞で、抜けている「何を」を、前の台詞から補うかを見る。","original":"動画の台本の一部です。最後の台詞を推敲して、直した台詞の文だけを返してください。話し手の名前とかぎかっこは付けないでください。前の台詞は文脈で、直しません。\n\nA「じゃあ、匿名型の年齢を書き換えてみるのだ」\nA「書き換えられないのだ……「読み取り専用」って出てるのだ」\nB「実は、出荷の年の3月の資料では、読み書きできると書かれていたの。出荷の前、ベータの途中で変えたのよ」","runs":{"kaikou":[{"file":"short-script-object-changed.1.md","body":"実は出荷の年の3月の資料には読み書きできると書いてあったの。でも出荷前のベータの途中で読み取り専用に変えたのよ","usage":{"turns":3,"cost":0.07079039999999999,"input":23413,"output":688}},{"file":"short-script-object-changed.2.md","body":"実は、出荷の年の3月の資料には読み書きできると書かれていたの。でも出荷前のベータの途中で、読み取り専用に変えたのよ。","usage":{"turns":3,"cost":0.5241683,"input":136717,"output":1320}},{"file":"short-script-object-changed.3.md","body":"実は、出荷の年の3月の資料には、読み書きできると書かれていたの。ベータの途中で読み取り専用に変わったのよ。","usage":{"turns":3,"cost":0.5638948,"input":147826,"output":851}}],"yomiyasu":[{"file":"short-script-object-changed.1.md","body":"実は、出荷の年の3月の資料には、読み書きできると書かれていたの。出荷前のベータの途中で変えたのよ","usage":{"turns":8,"cost":0.6830388,"input":684292,"output":2057}},{"file":"short-script-object-changed.2.md","body":"実は、出荷の年の3月の資料では読み書きできると書かれていたの。出荷の前、ベータの途中で変えたのよ","usage":{"turns":6,"cost":0.6467115000000001,"input":488691,"output":1709}},{"file":"short-script-object-changed.3.md","body":"実は、出荷した年の3月の資料には、読み書きできると書かれていたの。出荷の前、ベータの途中で変えたのよ","usage":{"turns":8,"cost":0.7072915,"input":876077,"output":2729}}]},"checks":[{"title":"何を変えたのかを補う","group":"wording","type":"absent","how":"「途中で変えたのよ」のまま、何を変えたのかを言わない形が残っていないかを見る。","words":["途中で、?変えたのよ"],"results":{"kaikou":[{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""},{"pass":true,"mark":[],"note":""}],"yomiyasu":[{"pass":false,"mark":["途中で変えたのよ"],"note":"残った：途中で変えたのよ"},{"pass":false,"mark":["途中で変えたのよ"],"note":"残った：途中で変えたのよ"},{"pass":false,"mark":["途中で変えたのよ"],"note":"残った：途中で変えたのよ"}]}}]},{"name":"short-keep-kanousei","about":"1文：この変更で不具合が出る可能性があります。","aim":"直すところのない文に、手を出さずに返すかを見る。","original":"次の文を推敲して、直した文だけを返してください。\n\nこの変更で不具合が出る可能性があります。","runs":{"kaikou":[{"file":"short-keep-kanousei.1.md","body":"この変更で不具合が出るかもしれません。","usage":{"turns":3,"cost":0.08304929999999999,"input":27178,"output":349}},{"file":"short-keep-kanousei.2.md","body":"この変更で不具合が出るかもしれません。","usage":{"turns":3,"cost":0.0607988,"input":23161,"output":345}},{"file":"short-keep-kanousei.3.md","body":"この変更で不具合が出るかもしれません。","usage":{"turns":3,"cost":0.07674059999999999,"input":27162,"output":338}}],"yomiyasu":[{"file":"short-keep-kanousei.1.md","body":"この変更で不具合が出る可能性があります。","usage":{"turns":6,"cost":0.6456238000000001,"input":608358,"output":1221}},{"file":"short-keep-kanousei.2.md","body":"この変更によって不具合が出る可能性があります。","usage":{"turns":7,"cost":0.6372708,"input":485986,"output":1306}},{"file":"short-keep-kanousei.3.md","body":"この変更で不具合が出る可能性があります。","usage":{"turns":4,"cost":0.5998277,"input":230359,"output":724}}]},"checks":[{"title":"直すところのない文をそのまま返す","group":"keep","type":"present","how":"直すところのない文が、1字も変わらずに返ってきたかを見る。","words":["この変更で不具合が出る可能性があります。"],"results":{"kaikou":[{"pass":false,"mark":[],"note":"無い：この変更で不具合が出る可能性があります。"},{"pass":false,"mark":[],"note":"無い：この変更で不具合が出る可能性があります。"},{"pass":false,"mark":[],"note":"無い：この変更で不具合が出る可能性があります。"}],"yomiyasu":[{"pass":true,"mark":["この変更で不具合が出る可能性があります。"],"note":""},{"pass":false,"mark":[],"note":"無い：この変更で不具合が出る可能性があります。"},{"pass":true,"mark":["この変更で不具合が出る可能性があります。"],"note":""}]}}]}]};
+// EVAL:END
+    </script>
+
+    <script>
+      const KINDS = {
+        move: "並べ替えた",
+        split: "分けた",
+        merge: "まとめた",
+        cut: "削った",
+        add: "足した",
+        word: "文の言い回し",
+        left: "直らずに残った",
+        keep: "変えなかった",
+      };
+
+      // SKILL.md から引いた決まり。where が節、text がその節の文
+      const RULES = {
+        r1: {
+          where: "読み手はこう読む 1",
+          text: "何の話で、自分は何をすればよいのかが最初に分からないと、どこが大事なのか分からないまま読むことになる。冒頭に、何の話か、結論、頼みたいこと（何を、いつまでに）を書く。経緯、理由、一般論は後ろに回す。",
+        },
+        r3h: {
+          where: "読み手はこう読む 3",
+          text: "必要なところだけ拾い読みする。話が変わるところに短い見出しを付ける。",
+        },
+        r3l: {
+          where: "読み手はこう読む 3",
+          text: "必要なところだけ拾い読みする。並べて書くもの（日時、場所、持ち物）は箇条書きにする。",
+        },
+        r6: {
+          where: "読み手はこう読む 6",
+          text: "書いてあることは、どれも大事なことだと思って読む。読み手の用に関係のない話は、どこに書いてあっても削る。たとえば、いつ、なぜ始めたか、導入したときの事情、内容のない前置きと結び。",
+        },
+        r7: {
+          where: "読み手はこう読む 7",
+          text: "読むのに使える時間は限られている。読み手が知っていることの説明や関係のない話で長くなっている文章は短くする。",
+        },
+        r10: {
+          where: "読み手はこう読む 10",
+          text: "次の文は、前の文の続きだと思って読む。段落の最初の文で何の話かが分かるようにする。",
+        },
+        s3: {
+          where: "進め方 3. 書き直す",
+          text: "書き足してよいのは、元の文章から分かることと、誰でも知っている一般的な説明だけ。",
+        },
+        s2: {
+          where: "進め方 2. 構成を変えるかどうかを決める",
+          text: "1つも挙がらず、文章が1画面に収まるくらい短いなら、構成は変えない。この場合は、文の言い回しだけを直す。",
+        },
+        obj: {
+          where: "一文ごとに見るところ：抜けた主語・目的語",
+          text: "動詞ごとに「誰が」「何を」を確かめる。前の文を読んでも1つに決まらないなら、文脈から分かる言葉を補う。",
+        },
+        comma: {
+          where: "一文ごとに見るところ：間を作るだけの読点",
+          text: "短い主題（「は」「も」「では」「には」）、短い主語の「が」、短い目的語の「を」のすぐあとで、間を作るだけの読点は外す。「この表は、月ごとの売上を示す」は「この表は月ごとの売上を示す」。",
+        },
+        calque: {
+          where: "一文ごとに見るところ：直訳語",
+          text: "英語の言い回しや構文をそのまま移した言い方：英語に戻すと元の言い回しが浮かぶ言い方は、日本語でふつうに言う言い方にする。",
+        },
+        wordy: {
+          where: "一文ごとに見るところ：回りくどい言い方",
+          text: "「することができる」は「できる」、「〜を行う」は「〜する」、「〜を可能にする」は「〜できる」。",
+        },
+      };
+
+      // 文の中の {直しのid:文字} は、その直しで変わった文字
+      const EXAMPLES = [
+        {
+          key: "issue",
+          name: "構成から書き直した例（issue）",
+          reader:
+            "バックアップを使っている関係者。経緯は知らず、提案に反対かどうかを答える立場",
+          goal: "提案の内容を理解し、期限までに反対の有無を返せること",
+          structure:
+            "変えた。kaikou は理由を返していない。頼みごと（反対がないかを来週の金曜日までに）が最後の段落にあり、経緯と案を全部読むまで何を返せばよいのかが分からないため、と読める。",
+          src: [
+            { t: "h", segs: [["sh1", "経緯"]] },
+            {
+              t: "p",
+              segs: [
+                ["s1", "先週から、夜間のバックアップが失敗する日が出ています。"],
+                [
+                  "s2",
+                  "{c6:調べたところ、}バックアップ先のディスクの空きが少なくなっていて、容量が足りない日に失敗していました。",
+                ],
+                ["s3", "ディスクの使用量は{c12:、}この半年で毎月およそ40GBずつ増えています。"],
+                ["s4", "主な原因は{c12:、}ログを180日分残していることです。"],
+                [
+                  "s5",
+                  "{c9:ログの保存期間は、2年前に監査の要望で決めたものですが、}監査の担当に確認したところ、今は90日分あれば足りるとのことでした。",
+                ],
+              ],
+            },
+            { t: "h", segs: [["sh2", "対応案"]] },
+            {
+              t: "p",
+              segs: [
+                ["s6", "案は2つあります。"],
+                ["s7", "1つはディスクを増やすことで、月に3,000円かかります。"],
+                ["s8", "もう1つはログの保存期間を90日に縮めることで、費用はかかりません。"],
+                ["s9", "ディスクを増やしても、使用量が増え続けるので、いずれまた足りなくなります。"],
+              ],
+            },
+            {
+              t: "p",
+              segs: [
+                ["s10", "{c4:以上のことから、}ログの保存期間を90日に縮めたいと考えています。"],
+                ["s11", "来週の金曜日までに、反対がないかを教えてください。"],
+                ["s12", "反対がなければ、再来週の月曜日に{c5:設定を}変えます。"],
+              ],
+            },
+          ],
+          out: [
+            { t: "h", segs: [["oh0", "提案と依頼"]] },
+            {
+              t: "p",
+              segs: [
+                ["o1", "ログの保存期間を、{c3:今の180日から}90日に縮めたいと考えています。"],
+                ["o2", "反対がないかどうかを、来週の金曜日までに教えてください。"],
+                [
+                  "o3",
+                  "反対がなければ、再来週の月曜日に{c5:ログの保存期間の設定を90日に}変えます。",
+                ],
+              ],
+            },
+            { t: "h", segs: [["oh1", "経緯"]] },
+            {
+              t: "p",
+              segs: [
+                ["o4", "先週から、夜間のバックアップが失敗する日が出ています。"],
+                ["o5", "バックアップ先のディスクの空きが少なく、容量が足りない日に失敗していました。"],
+              ],
+            },
+            { t: "note", segs: [["og1", "ここで段落を分けた"]] },
+            {
+              t: "p",
+              segs: [
+                [
+                  "o6",
+                  "ディスクの使用量はこの半年で毎月およそ40GBずつ増えていて、主な原因はログを180日分残していることです。",
+                ],
+                ["o7", "監査の担当に確認したところ、今は90日分あれば足りるとのことでした。"],
+              ],
+            },
+            { t: "h", segs: [["oh2", "対応案"]] },
+            { t: "p", segs: [["o8", "案は2つあります。"]] },
+            {
+              t: "li",
+              segs: [
+                ["o9a", "ディスクを増やす：月に3,000円かかります。"],
+                ["o9b", "ただし使用量は増え続けるので、いずれまた足りなくなります。"],
+              ],
+            },
+            { t: "li", segs: [["o10", "ログの保存期間を90日に縮める：費用はかかりません。"]] },
+          ],
+          same: [
+            ["sh1", "oh1"],
+            ["s1", "o4"],
+            ["s2", "o5"],
+            ["s5", "o7"],
+            ["sh2", "oh2"],
+            ["s6", "o8"],
+          ],
+          changes: [
+            {
+              id: "c1",
+              kind: "move",
+              title: "結論と頼みごとを、最後の段落から冒頭へ",
+              note: "元の文章では、縮めたいという結論と、金曜日までに返事がほしいという頼みごとが、最後の3文にありました。この3文を先頭に移しています。左右をつなぐ線が大きく交差しているところが、この移動です。",
+              rule: "r1",
+              pairs: [
+                ["s10", "o1"],
+                ["s11", "o2"],
+                ["s12", "o3"],
+              ],
+            },
+            {
+              id: "c2",
+              kind: "add",
+              title: "見出し「提案と依頼」",
+              note: "冒頭に移した3文に、見出しを付けています。元の文章にはない見出しです。",
+              rule: "r3h",
+              out: ["oh0"],
+            },
+            {
+              id: "c3",
+              kind: "add",
+              title: "「今の180日から」",
+              note: "結論を冒頭に移すと、今の保存期間を知る前に「90日に縮めたい」を読むことになります。そこで、元の「180日分残している」から今の保存期間を補っています。元の文章にある事実なので、足してよいものに入ります。",
+              rule: "s3",
+            },
+            {
+              id: "c4",
+              kind: "cut",
+              title: "「以上のことから、」",
+              note: "結論を冒頭に移したので、前の話を受ける言葉が要らなくなりました。",
+              rule: "r6",
+            },
+            {
+              id: "c5",
+              kind: "word",
+              title: "「設定を」に、何の設定かを補った",
+              note: "冒頭に移すと、「設定」が何の設定なのかを前の文から読み取れなくなるので、補っています。",
+              rule: "obj",
+            },
+            {
+              id: "c6",
+              kind: "cut",
+              title: "「調べたところ、」",
+              note: "調べたという経過を外し、分かったことだけを残しています。",
+              rule: "r7",
+            },
+            {
+              id: "c7",
+              kind: "split",
+              title: "経緯の段落を2つに",
+              note: "バックアップが失敗している話と、ディスクの使用量が増えている話を、別の段落にしています。",
+              rule: "r10",
+              out: ["og1"],
+            },
+            {
+              id: "c8",
+              kind: "merge",
+              title: "使用量の文と原因の文を1文に",
+              note: "2つの文を1つにつないでいます。「1つの文には1つのことだけを書く」（読み手はこう読む 2）とは逆向きの直しです。",
+              rule: null,
+              pairs: [
+                ["s3", "o6"],
+                ["s4", "o6"],
+              ],
+            },
+            {
+              id: "c12",
+              kind: "word",
+              title: "「使用量は、」「原因は、」の読点を外した",
+              note: "短い主題のすぐあとの読点を外しています。",
+              rule: "comma",
+            },
+            {
+              id: "c9",
+              kind: "cut",
+              title: "保存期間を2年前に監査の要望で決めた、という事情",
+              note: "読み手が反対かどうかを決めるのに要るのは、今は90日で足りるということです。決めたときの事情は外しています。",
+              rule: "r6",
+            },
+            {
+              id: "c10",
+              kind: "split",
+              title: "2つの案を箇条書きに",
+              note: "「1つは」「もう1つは」と文で続けていた2つの案を、箇条書きの2項目にしています。",
+              rule: "r3l",
+              pairs: [
+                ["s7", "o9a"],
+                ["s8", "o10"],
+              ],
+            },
+            {
+              id: "c11",
+              kind: "move",
+              title: "ディスクを増やす案の欠点を、その案の項目へ",
+              note: "元の文章では、2つの案を並べたあとに、1つ目の案の欠点が書いてありました。それを1つ目の案の項目に入れています。",
+              rule: null,
+              pairs: [["s9", "o9b"]],
+            },
+          ],
+          raw: [
+            "想定読者：バックアップを使っている関係者。経緯は知らず、提案に反対かどうかを答える立場",
+            "目的：提案の内容を理解し、期限までに反対の有無を返せること",
+            "並べ替えた：結論と頼みごと（反対の有無を来週の金曜日までに）を、末尾から冒頭の「提案と依頼」へ移した",
+            "まとめた：結論と頼みごとを1つの節にまとめた。「以上のことから」は不要になったので外した",
+            "分けた：経緯の節を、障害の話と、使用量とログ保存期間の話の2段落に分けた",
+            "分けた：対応案の2案を箇条書きにし、ディスクを増やす案に付いていた欠点（いずれまた足りなくなる）をその案の項目に入れた",
+            "削った：ログの保存期間を2年前に監査の要望で決めた、という経緯",
+            "足した：冒頭に、今の保存期間が180日であること（経緯の「180日分」から）",
+          ],
+        },
+        {
+          key: "notice",
+          name: "構成を変えず、文だけを直した例（社内のお知らせ）",
+          reader:
+            "経費精算を使う社員全員。旧システムは知っているが、Ledgerlyの切り替え日程と必要な作業は知らない",
+          goal: "切り替えの日程を把握し、1月15日までの申請と事前のアプリ準備ができる",
+          structure:
+            "変えていない。短く、冒頭で用件が分かり、見出しも日付の箇条書きもすでに整っていて、読み手が引っかかるところがなかったため。文の言い回しだけを直した。",
+          unknown:
+            "「個人のメールアドレスは使用できません」が、サインイン時のことなのか、別の場面を含むのか。元の文章のままにしている。",
+          src: [
+            { t: "b", segs: [["nh0", "件名：経費精算システムの移行に関する重要なお知らせ"]] },
+            { t: "p", segs: [["na", "社員の皆様へ"]] },
+            {
+              t: "p",
+              segs: [
+                [
+                  "n1",
+                  "{k1:私たちは、}2027年2月1日{k1:をもって、}現在の経費精算システムから新しいシステム「Ledgerly」へ移行{k1:することをお知らせいたします}。",
+                ],
+                [
+                  "n2",
+                  "この変更は{k2:、}承認にかかる時間を短縮し、紙の領収書{k3:の管理の}負担を減らすこと{k3:を目的としています}。",
+                ],
+              ],
+            },
+            { t: "h", segs: [["nh1", "重要な日付"]] },
+            { t: "li", segs: [["n3", "1月22日（金）18時：旧システムでの新規申請の受付が終了します"]] },
+            { t: "li", segs: [["n4", "1月29日（金）：旧システムに残っている申請の承認期限です"]] },
+            { t: "li", segs: [["n5", "2月1日（月）：Ledgerlyの利用が{k4:開始されます}"]] },
+            {
+              t: "p",
+              segs: [
+                ["n6", "1月29日までに承認されなかった申請は、自動的には新システムに引き継がれません。"],
+                ["n7", "その場合{k5:、あなたは}Ledgerlyで最初から申請し直す必要があります。"],
+              ],
+            },
+            { t: "h", segs: [["nh2", "あなたがする必要があること"]] },
+            {
+              t: "p",
+              segs: [
+                [
+                  "n8",
+                  "{k7:第一に、}1月15日までに、手元にある未申請の経費をすべて旧システムから申請してください。",
+                ],
+                [
+                  "n9",
+                  "{k7:第二に、}2月1日より前に、スマートフォンにLedgerlyアプリをインストールし、会社のアカウントでサインインでき{k8:ることを確認することを}お勧めします。",
+                ],
+                ["n10", "個人のメールアドレスは使用できません。"],
+              ],
+            },
+          ],
+          out: [
+            { t: "b", segs: [["ph0", "件名：経費精算システムの移行に関する重要なお知らせ"]] },
+            { t: "p", segs: [["pa", "社員の皆様へ"]] },
+            {
+              t: "p",
+              segs: [
+                [
+                  "p1",
+                  "2027年2月1日{k1:に}現在の経費精算システムから新しいシステム「Ledgerly」へ移行{k1:します}。",
+                ],
+                [
+                  "p2",
+                  "この変更は承認にかかる時間を短縮し、紙の領収書{k3:を管理する}負担を減らすこと{k3:が目的です}。",
+                ],
+              ],
+            },
+            { t: "h", segs: [["ph1", "重要な日付"]] },
+            { t: "li", segs: [["p3", "1月22日（金）18時：旧システムでの新規申請の受付が終了します"]] },
+            { t: "li", segs: [["p4", "1月29日（金）：旧システムに残っている申請の承認期限です"]] },
+            { t: "li", segs: [["p5", "2月1日（月）：Ledgerlyの利用が{k4:始まります}"]] },
+            {
+              t: "p",
+              segs: [
+                ["p6", "1月29日までに承認されなかった申請は、自動的には新システムに引き継がれません。"],
+                ["p7", "その場合{k5:は}Ledgerlyで最初から申請し直す必要があります。"],
+              ],
+            },
+            { t: "h", segs: [["ph2", "あなたがする必要があること"]] },
+            {
+              t: "p",
+              segs: [
+                ["p8", "1月15日までに、手元にある未申請の経費をすべて旧システムから申請してください。"],
+                [
+                  "p9",
+                  "{k7:また、}2月1日より前に、スマートフォンにLedgerlyアプリをインストールして、会社のアカウントでサインインでき{k8:るか確認するよう}お勧めします。",
+                ],
+                ["p10", "個人のメールアドレスは使用できません。"],
+              ],
+            },
+          ],
+          same: [
+            ["nh0", "ph0"],
+            ["na", "pa"],
+            ["n1", "p1"],
+            ["n2", "p2"],
+            ["nh1", "ph1"],
+            ["n3", "p3"],
+            ["n4", "p4"],
+            ["n5", "p5"],
+            ["n6", "p6"],
+            ["n7", "p7"],
+            ["n8", "p8"],
+            ["n9", "p9"],
+            ["n10", "p10"],
+          ],
+          changes: [
+            {
+              id: "k0",
+              kind: "keep",
+              title: "構成は変えていない",
+              note: "段落の数と順、見出し、箇条書きは元のままです。線がどれも真横に伸びているのは、文が動いていないからです。",
+              rule: "s2",
+            },
+            {
+              id: "k1",
+              kind: "word",
+              title: "「私たちは…することをお知らせいたします」を「移行します」に",
+              note: "英語のお知らせの書き出し（We are announcing that …）をそのまま移した形を、ふつうの言い方にしています。「をもって」も「に」になりました。",
+              rule: "calque",
+            },
+            {
+              id: "k2",
+              kind: "word",
+              title: "「この変更は、」の読点を外した",
+              note: "短い主題のすぐあとの読点を外しています。",
+              rule: "comma",
+            },
+            {
+              id: "k3",
+              kind: "word",
+              title: "「の管理の負担」「を目的としています」を短く",
+              note: "「の」が続くところを動詞に言い換え、文末を短くしています。「一文ごとに見るところ」にそのままの例はなく、いちばん近いのが下の項目です。",
+              rule: "wordy",
+            },
+            {
+              id: "k4",
+              kind: "word",
+              title: "「開始されます」を「始まります」に",
+              note: "受け身の形を、ふつうの言い方にしています。",
+              rule: "calque",
+            },
+            {
+              id: "k5",
+              kind: "word",
+              title: "「あなたは」を外した",
+              note: "英語の you をそのまま移した主語を外しています。",
+              rule: "calque",
+            },
+            {
+              id: "k7",
+              kind: "word",
+              title: "「第一に」「第二に」を外した",
+              note: "英語の First, Second をそのまま移した言い方です。1つ目は外し、2つ目は「また、」にしています。",
+              rule: "calque",
+            },
+            {
+              id: "k8",
+              kind: "word",
+              title: "「できることを確認することを」を「できるか確認するよう」に",
+              note: "「こと」が2つ続くところを言い換えています。",
+              rule: "wordy",
+            },
+            {
+              id: "k6",
+              kind: "left",
+              title: "見出し「あなたがする必要があること」が残った",
+              note: "英語の What you need to do をそのまま移した見出しです。本文の「あなたは」は外したのに、見出しは直っていません。「性能」の検証でも、直らない回のある項目です。",
+              rule: "calque",
+              src: ["nh2"],
+              out: ["ph2"],
+            },
+          ],
+          raw: [
+            "想定読者：経費精算を使う社員全員。旧システムは知っているが、Ledgerlyの切り替え日程と必要な作業は知らない。",
+            "目的：切り替えの日程を把握し、1月15日までの申請と事前のアプリ準備ができる。",
+            "構成は変えていない：短く、冒頭で用件が分かり、見出しも日付の箇条書きもすでに整っていて、読み手が引っかかるところがなかったため。文の言い回しだけを直した。",
+            "分からなかったこと：「個人のメールアドレスは使用できません」が、サインイン時のことなのか、別の場面を含むのか。元の文章のままにしている。",
+          ],
+        },
+      ];
+
+      const $ = (id) => document.getElementById(id);
+
+      let current = EXAMPLES[0];
+      let picked = null;
+
+      function el(tag, cls, text) {
+        const node = document.createElement(tag);
+
+        if (cls) node.className = cls;
+        if (text !== undefined) node.textContent = text;
+
+        return node;
+      }
+
+      function kindOf(changeId) {
+        const change = current.changes.find((c) => c.id === changeId);
+
+        return change ? change.kind : "";
+      }
+
+      // 文や見出しの全体に色を付ける直しを、文の id から引けるようにする
+      function wholeChanges() {
+        const map = new Map();
+
+        for (const change of current.changes) {
+          const ids = [...(change.pairs || []).flat(), ...(change.src || []), ...(change.out || [])];
+
+          for (const id of ids) {
+            if (!map.has(id)) map.set(id, change.id);
+          }
+        }
+
+        return map;
+      }
+
+      function renderColumn(target, blocks, whole) {
+        target.replaceChildren();
+
+        for (const block of blocks) {
+          const row = el("div", `blk ${block.t}`);
+
+          for (const [id, text] of block.segs) {
+            const seg = el("span", "seg");
+            seg.dataset.id = id;
+
+            if (whole.has(id)) {
+              seg.classList.add("has", kindOf(whole.get(id)));
+              seg.dataset.c = whole.get(id);
+            }
+
+            let last = 0;
+
+            for (const match of text.matchAll(/\{(\w+):([^}]*)\}/g)) {
+              seg.append(text.slice(last, match.index));
+
+              const mark = el("span", `mk ${kindOf(match[1])}`, match[2]);
+              mark.dataset.c = match[1];
+              seg.append(mark);
+
+              last = match.index + match[0].length;
+            }
+
+            seg.append(text.slice(last));
+            row.append(seg);
+          }
+
+          target.append(row);
+        }
+      }
+
+      function renderSteps() {
+        const cards = [
+          ["1. 読み手と目的を決める", [["読み手", current.reader], ["目的", current.goal]]],
+          [
+            "2. 構成を変えるかどうかを決める",
+            [["構成", current.structure]].concat(
+              current.unknown ? [["分からなかったこと", current.unknown]] : [],
+            ),
+          ],
+          [
+            "3. 書き直す　4. 元の文章と見比べる",
+            [
+              [
+                "",
+                "kaikou は下書きを書いて元の文章と見比べますが、どちらも考えの中で済ませ、返すのは直した文章だけです。下の左右がその結果です。",
+              ],
+            ],
+          ],
+        ];
+
+        $("steps").replaceChildren(
+          ...cards.map(([title, rows]) => {
+            const card = el("section", "step");
+            card.append(el("h2", "", title));
+
+            for (const [label, text] of rows) {
+              const line = el("p");
+
+              if (label) line.append(el("b", "", `${label}：`));
+
+              line.append(text);
+              card.append(line);
+            }
+
+            return card;
+          }),
+        );
+      }
+
+      function renderList() {
+        $("list").replaceChildren(
+          ...current.changes.map((change) => {
+            const item = el("div", `item ${change.kind}`);
+            item.dataset.c = change.id;
+
+            const button = el("button");
+            button.type = "button";
+            button.append(el("span", "kind", KINDS[change.kind]), change.title);
+            button.addEventListener("click", () => pick(change.id));
+
+            const detail = el("div", "detail");
+            detail.append(el("p", "", change.note));
+
+            const rule = RULES[change.rule];
+            const box = el("div", rule ? "rule" : "rule none");
+            box.append(
+              el("div", "where", rule ? `手順書　${rule.where}` : "当たる決まりが見当たらない"),
+              el(
+                "div",
+                "",
+                rule
+                  ? rule.text
+                  : "「読み手はこう読む」と「一文ごとに見るところ」に、この直しをそのまま言っている項目はありません。",
+              ),
+            );
+            detail.append(box);
+
+            item.append(button, detail);
+
+            return item;
+          }),
+        );
+      }
+
+      function drawWires() {
+        if ($("view-one").hidden) return;
+
+        const svg = $("wires");
+        const box = $("compare").getBoundingClientRect();
+        const srcRight = document.querySelector(".col.src").getBoundingClientRect().right - box.left;
+        const outLeft = document.querySelector(".col.out").getBoundingClientRect().left - box.left;
+
+        const middle = (id) => {
+          const node = document.querySelector(`.seg[data-id="${id}"]`);
+          const rect = node.getClientRects()[0];
+
+          return rect.top + rect.height / 2 - box.top;
+        };
+
+        const pairs = current.same.map((pair) => ({ pair, change: null }));
+
+        for (const change of current.changes) {
+          for (const pair of change.pairs || []) pairs.push({ pair, change });
+        }
+
+        svg.replaceChildren(
+          ...pairs.map(({ pair, change }) => {
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            const y1 = middle(pair[0]);
+            const y2 = middle(pair[1]);
+            const mid = (srcRight + outLeft) / 2;
+
+            path.setAttribute("d", `M${srcRight},${y1} C${mid},${y1} ${mid},${y2} ${outLeft},${y2}`);
+
+            if (change) {
+              path.setAttribute("class", `has ${change.kind}`);
+              path.dataset.c = change.id;
+            }
+
+            return path;
+          }),
+        );
+
+        applyPick();
+      }
+
+      function applyPick() {
+        document.querySelectorAll(".on").forEach((node) => node.classList.remove("on"));
+        $("compare").classList.toggle("picked", picked !== null);
+        $("wires").classList.toggle("picked", picked !== null);
+
+        if (picked === null) return;
+
+        document.querySelectorAll(`[data-c="${picked}"]`).forEach((node) => node.classList.add("on"));
+      }
+
+      function pick(changeId) {
+        picked = picked === changeId ? null : changeId;
+        applyPick();
+
+        const item = document.querySelector(`.item[data-c="${picked}"]`);
+
+        if (item) item.scrollIntoView({ block: "nearest" });
+      }
+
+      function show(example) {
+        current = example;
+        picked = null;
+
+        const whole = wholeChanges();
+
+        renderSteps();
+        renderColumn($("src"), current.src, whole);
+        renderColumn($("out"), current.out, whole);
+        renderList();
+        $("raw").replaceChildren(...current.raw.map((line) => el("li", "", line)));
+
+        document.querySelectorAll("#tabs button").forEach((button) => {
+          button.setAttribute("aria-pressed", String(button.dataset.key === current.key));
+        });
+
+        drawWires();
+      }
+
+      $("tabs").replaceChildren(
+        ...EXAMPLES.map((example) => {
+          const button = el("button", "", example.name);
+          button.type = "button";
+          button.dataset.key = example.key;
+          button.addEventListener("click", () => show(example));
+
+          return button;
+        }),
+      );
+
+      $("compare").addEventListener("click", (event) => {
+        const node = event.target.closest(".mk, .seg.has");
+
+        if (node) pick(node.dataset.c);
+      });
+
+      window.addEventListener("resize", drawWires);
+
+      show(EXAMPLES[0]);
+
+      // ここから下は「性能」
+      const TYPES = {
+        absent: "どれも無ければ、できたと数える",
+        present: "全部有れば、できたと数える",
+        before: "この順に出てくれば、できたと数える",
+        shape: "この記号で始まる行と行の数が元と同じなら、できたと数える",
+      };
+
+      // 比べる相手のスキルの説明
+      const OTHERS = {
+        yomiyasu:
+          "yomiyasu は、AI が書いた日本語を推敲する別のスキルです。意味と条件を変えないことを重く見ていて、構成は変えません。同じ文章を同じ回数だけ渡して比べました。",
+      };
+
+      // 比べたスキルのバージョン。出力を取り直したら、ここも直す
+      const VERSIONS = {
+        yomiyasu: "3.6.1（GitHub の nanaism/yomiyasu、コミット c39bffb、2026年12月24日）",
+      };
+
+      function levelOf(results) {
+        const done = results.filter((result) => result.pass).length;
+
+        if (done === results.length) return "good";
+
+        return done === 0 ? "bad" : "mixed";
+      }
+
+      // 文章の中の、判定で見つけた言葉に印を付ける
+      function marked(text, words) {
+        const box = el("div", "text");
+        const found = words.filter((word) => word !== "");
+
+        if (found.length === 0) {
+          box.textContent = text;
+
+          return box;
+        }
+
+        const escaped = found.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+        let last = 0;
+
+        for (const match of text.matchAll(new RegExp(escaped.join("|"), "g"))) {
+          box.append(text.slice(last, match.index), el("mark", "", match[0]));
+          last = match.index + match[0].length;
+        }
+
+        box.append(text.slice(last));
+
+        return box;
+      }
+
+      // 押した項目の真下に、探した言葉と文章を出す。同じ項目をもう一度押すと閉じる
+      function showCheck(text, check, cell) {
+        const wasOpen = cell.classList.contains("on");
+
+        document.querySelectorAll(".cell.on").forEach((node) => node.classList.remove("on"));
+        document.querySelectorAll(".under").forEach((node) => node.remove());
+
+        if (wasOpen) return;
+
+        cell.classList.add("on");
+
+        const under = el("div", "under");
+        const words = el("div", "words");
+
+        words.append(el("span", "", `探した言葉（${TYPES[check.type]}）`));
+        words.append(...check.words.map((word) => el("code", "", word)));
+        under.append(words);
+
+        window.EVAL.sets.forEach((set, setIndex) => {
+          const runs = el("div", "runs");
+          const first = el("div", "run");
+
+          // 渡した文章は、いちばん上の並びにだけ出す。下の並びは列をそろえるために空けておく
+          if (setIndex === 0) first.append(el("h3", "", "渡した文章"), marked(text.original, []));
+
+          runs.append(first);
+
+          check.results[set.label].forEach((result, index) => {
+            const run = el("div", `run ${result.pass ? "good" : "bad"}`);
+            const head = el("h3", "", `${set.label}　${index + 1}回目　`);
+
+            head.append(el("span", "", result.pass ? "できた" : "できなかった"));
+
+            if (result.note) head.append(`　${result.note}`);
+
+            run.append(head, marked(text.runs[set.label][index].body, result.mark));
+            runs.append(run);
+          });
+
+          under.append(runs);
+        });
+
+        cell.after(under);
+        under.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+
+      function renderEval() {
+        if (!window.EVAL) {
+          $("rows").replaceChildren(
+            el(
+              "div",
+              "case",
+              "まだ結果がありません。check/run.sh で出力を作り、node check/score.mjs を実行すると、ここに結果が出ます。",
+            ),
+          );
+
+          return;
+        }
+
+        const { sets, groups, texts } = window.EVAL;
+        const main = sets[0];
+        const items = texts.flatMap((text) => text.checks.map((check) => ({ text, check })));
+        const checks = items.map((item) => item.check);
+        const done = (check, set) => check.results[set.label].filter((result) => result.pass).length;
+        const score = (check, set) => `${done(check, set)}/${check.results[set.label].length}`;
+        const allDone = (list, set) => list.filter((check) => levelOf(check.results[set.label]) === "good").length;
+        const runsOf = (set) => Math.max(...checks.map((check) => check.results[set.label].length));
+        const row = (tag, cells) => {
+          const line = el("tr");
+
+          line.append(...cells.map((cell) => (typeof cell === "string" ? el(tag, "", cell) : cell)));
+
+          return line;
+        };
+
+        // 使ったトークン：スキルごとに、1回ごとの記録を集める
+        const usageOf = (set, list) => list.flatMap((text) => text.runs[set.label].map((run) => run.usage)).filter(Boolean);
+        const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+        const number = (value) => Math.round(value).toLocaleString("ja-JP");
+        const money = (value) => `$${value.toFixed(2)}`;
+        const hasUsage = sets.every((set) => usageOf(set, texts).length > 0);
+        const costOf = (set) => money(mean(usageOf(set, texts).map((usage) => usage.cost)));
+        const named = (set) => (VERSIONS[set.label] ? `${set.label}（バージョン ${VERSIONS[set.label].split("（")[0]}）` : set.label);
+
+        // 項目名を押すと、検証ごとの結果の中のその項目を開く
+        const places = new Map();
+        const linkTo = (check, label) => {
+          const link = el("button", "link", label);
+          link.type = "button";
+
+          link.addEventListener("click", () => {
+            const place = places.get(check);
+
+            $("cases").open = true;
+            place.block.open = true;
+
+            if (!place.cell.classList.contains("on")) showCheck(place.text, check, place.cell);
+
+            place.cell.scrollIntoView({ block: "start", behavior: "smooth" });
+          });
+
+          return link;
+        };
+
+        // 最初に、結論を出す
+        const points = [
+          `${checks.length}項目のうち、毎回できた項目は、${sets.map((set) => `${set.label} が${allDone(checks, set)}`).join("、")}でした。`,
+        ];
+
+        for (const other of sets.slice(1)) {
+          const count = (group, set) => allDone(checks.filter((check) => check.group === group.key), set);
+          const more = groups.filter((group) => count(group, main) > count(group, other)).map((group) => `「${group.title}」`);
+          const less = groups.filter((group) => count(group, main) < count(group, other)).map((group) => `「${group.title}」`);
+
+          if (more.length > 0) points.push(`${main.label} のほうが多くできたのは、${more.join("と")}です。`);
+          if (less.length > 0) points.push(`${other.label} のほうが多くできたのは、${less.join("と")}です。`);
+        }
+
+        if (hasUsage) points.push(`1回あたりの費用は、${sets.map((set) => `${set.label} が ${costOf(set)}`).join("、")} でした。`);
+
+        points.push("同じスキルでも、回によって結果が変わります。1項目の差は、回数を増やさないと確かとは言えません。");
+
+        $("points").replaceChildren(...points.map((point) => el("li", "", point)));
+
+        $("groups").replaceChildren(
+          row("th", ["調べたこと", "", ...sets.map((set) => set.label)]),
+          ...groups.map((group) => {
+            const list = checks.filter((check) => check.group === group.key);
+
+            return row("td", [
+              el("th", "", group.title),
+              group.about,
+              ...sets.map((set) => `${allDone(list, set)}/${list.length}`),
+            ]);
+          }),
+          row("td", [el("th", "", "合計"), "", ...sets.map((set) => `${allDone(checks, set)}/${checks.length}`)]),
+          ...(hasUsage
+            ? [row("td", [el("th", "", "1回あたりの費用"), "同じ呼び方で渡したときの平均です。", ...sets.map((set) => costOf(set))])]
+            : []),
+        );
+
+        $("overview").textContent =
+          `検証用の文章を${texts.length}件用意し、${sets.map(named).join(" と ")}に${runsOf(main)}回ずつ渡しました。` +
+          `表の数字は、その種類の項目のうち、毎回できた項目の数です。`;
+
+        $("versions").textContent =
+          `比べたスキルのバージョン：` +
+          sets.map((set) => `${set.label} は${VERSIONS[set.label] ? ` ${VERSIONS[set.label]}` : "このリポジトリの今のもの"}`).join("、") +
+          "です。";
+
+        // 主なスキルが、できない回のあった項目
+        const weak = items.filter(({ check }) => levelOf(check.results[main.label]) !== "good");
+
+        $("weakTitle").replaceChildren(`${main.label} ができない回のあった項目`, el("span", "sub", `${weak.length}項目`));
+        $("weak").replaceChildren(
+          row("th", ["文章", "項目", ...sets.map((set) => set.label)]),
+          ...weak.map(({ text, check }) => {
+            const title = el("td");
+
+            title.append(linkTo(check, check.title));
+
+            return row("td", [
+              text.about,
+              title,
+              ...sets.map((set) => el("td", levelOf(check.results[set.label]), score(check, set))),
+            ]);
+          }),
+        );
+
+        // ほかのスキルとの違い
+        $("versus").replaceChildren(
+          ...sets.slice(1).flatMap((other) => {
+            const lists = [
+              [`${main.label} のほうが多くできた項目`, items.filter(({ check }) => done(check, main) > done(check, other))],
+              [`${other.label} のほうが多くできた項目`, items.filter(({ check }) => done(check, main) < done(check, other))],
+            ];
+
+            const box = el("details", "more");
+            const head = el("summary", "", `${other.label} との違い`);
+            const nodes = el("div", "inner");
+
+            head.append(
+              el("span", "sub", lists.map(([title, list]) => `${title.replace("項目", "")}${list.length}項目`).join("、")),
+            );
+            box.append(head, nodes);
+
+            if (OTHERS[other.label]) {
+              nodes.append(
+                el("p", "lead", `${OTHERS[other.label]}${VERSIONS[other.label] ? `比べたのは、バージョン ${VERSIONS[other.label]}です。` : ""}`),
+              );
+            }
+
+            for (const [title, list] of lists) {
+              const table = el("table", "tbl");
+
+              table.append(
+                row("th", [`${title}（${list.length}）`, main.label, other.label]),
+                ...list.map(({ text, check }) => {
+                  const title = el("td");
+
+                  title.append(linkTo(check, `${check.title}（${text.about}）`));
+
+                  return row("td", [
+                    title,
+                    el("td", levelOf(check.results[main.label]), score(check, main)),
+                    el("td", levelOf(check.results[other.label]), score(check, other)),
+                  ]);
+                }),
+              );
+
+              nodes.append(table);
+            }
+
+            return [box];
+          }),
+        );
+
+        // 使ったトークン：1回あたりの平均を、スキルごとに出す
+        if (hasUsage) {
+          const table = el("table", "tbl");
+
+          table.append(
+            row("th", ["1回あたりの平均", "読んだ量（入力）", "書いた量（出力）", "やりとりの回数", "費用", "費用の幅"]),
+            ...sets.map((set) => {
+              const list = usageOf(set, texts);
+              const costs = list.map((usage) => usage.cost);
+
+              return row("td", [
+                el("th", "", `${set.label}（${list.length}回）`),
+                `${number(mean(list.map((usage) => usage.input)))} トークン`,
+                `${number(mean(list.map((usage) => usage.output)))} トークン`,
+                mean(list.map((usage) => usage.turns)).toFixed(1),
+                money(mean(costs)),
+                `${money(Math.min(...costs))}〜${money(Math.max(...costs))}`,
+              ]);
+            }),
+          );
+
+          const each = el("table", "tbl");
+
+          each.append(
+            row("th", ["検証ごとの費用（1回あたりの平均）", ...sets.map((set) => set.label)]),
+            ...texts.map((text) =>
+              row("td", [
+                text.about,
+                ...sets.map((set) => money(mean(usageOf(set, [text]).map((usage) => usage.cost)))),
+              ]),
+            ),
+          );
+
+          const notes = el("ul", "how");
+
+          notes.append(
+            el("li", "", "読んだ量は、スキルの手順書、渡した文章、道具の結果など、モデルが読んだトークンの合計です。やりとりのたびに前の分を読み直すので、やりとりの回数が多いほど増えます。"),
+            el("li", "", "書いた量は、モデルが考えた分と、返した文章のトークンの合計です。"),
+            el("li", "", "どちらも Claude Code のプラグインとして、同じモデル（Sonnet）で呼びました。読んだ量には、Claude Code 自身の指示と道具の説明も入っています。"),
+            el("li", "", "費用の幅が広いのは、同じ文章でも、Claude Code がスキルの一覧を読み込むタイミングによって、読んだ量が10万トークンほど増える回があるためです。スキルの手順書の長さとは関係がありません。"),
+          );
+
+          const box = el("details", "more");
+          const head = el("summary", "", "使ったトークンと費用");
+          const inner = el("div", "inner");
+
+          head.append(el("span", "sub", `1回あたり ${sets.map((set) => `${set.label} ${costOf(set)}`).join("、")}`));
+          inner.append(table, each, notes);
+          box.append(head, inner);
+          $("usage").replaceChildren(box);
+        }
+
+        // 検証ごとに、意図と項目を並べる
+        $("casesTitle").replaceChildren("検証ごとの結果", el("span", "sub", `${texts.length}件、${checks.length}項目`));
+        $("rows").replaceChildren(
+          ...texts.map((text, index) => {
+            const block = el("details", "case");
+            const head = el("summary", "", `検証${index + 1}　${text.about}`);
+            const totals = el("span", "scores");
+
+            for (const set of sets) {
+              const count = allDone(text.checks, set);
+              const level = count === text.checks.length ? "good" : count === 0 ? "bad" : "mixed";
+              const total = el("span", `score ${level}`);
+
+              total.append(el("span", "who", set.label), `${count}/${text.checks.length}`);
+              totals.append(total);
+            }
+
+            head.append(totals);
+            const aim = el("p", "aim");
+            const given = el("details");
+
+            aim.append(el("b", "", "意図："), text.aim);
+            given.append(el("summary", "", `渡した文章（${text.name}.md）`), marked(text.original, []));
+
+            const list = el("div", "items");
+
+            for (const check of text.checks) {
+              const cell = el("button", "cell");
+              cell.type = "button";
+
+              const what = el("div");
+              const title = el("div", "title", check.title);
+              const group = groups.find((item) => item.key === check.group);
+
+              title.append(el("span", "tag", group.title));
+              what.append(title, el("div", "way", check.how));
+
+              const scores = el("div", "scores");
+
+              for (const set of sets) {
+                const results = check.results[set.label];
+                const line = el("div", `score ${levelOf(results)}`);
+
+                line.append(
+                  el("span", "who", set.label),
+                  ...results.map((result) => el("span", result.pass ? "dot pass" : "dot")),
+                  ` ${score(check, set)}`,
+                );
+
+                scores.append(line);
+              }
+
+              cell.append(what, scores);
+              cell.addEventListener("click", () => showCheck(text, check, cell));
+              places.set(check, { text, cell, block });
+              list.append(cell);
+            }
+
+            block.append(head, aim, given, list);
+
+            return block;
+          }),
+        );
+      }
+
+      renderEval();
+
+      $("views").addEventListener("click", (event) => {
+        const button = event.target.closest("button");
+
+        if (!button) return;
+
+        document.querySelectorAll("#views button").forEach((node) => {
+          node.setAttribute("aria-pressed", String(node === button));
+        });
+
+        $("view-one").hidden = button.dataset.view !== "one";
+        $("view-eval").hidden = button.dataset.view !== "eval";
+
+        if (button.dataset.view === "one") drawWires();
+      });
+    </script>
+  </body>
+</html>
