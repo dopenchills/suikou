@@ -13,8 +13,6 @@
 
 kaikou が実際の文章をどう直すかと、検証でどのくらいできたかは、[kaikou の機能と性能](https://dopenchills.github.io/suikou/)のページで見られる。別のスキル（yomiyasu）との比較と、使ったトークンと費用も載せている。
 
-以前あった suikou（推敲）、kouetsu（校閲）、honyakuchou（翻訳調）は外した。文ごとの直しは kaikou に入れた。前のスキルは、このリポジトリの履歴にある。
-
 ## 入れ方
 
 `skills/` の下のフォルダを、使っているエージェントがスキルを読み込むフォルダにコピーする。1つだけ入れても使える。
@@ -29,8 +27,6 @@ git clone https://github.com/dopenchills/suikou.git
 cp -R suikou/skills/* ~/.claude/skills/
 ```
 
-前のスキルを入れていた人は、`suikou`、`kouetsu`、`honyakuchou` のフォルダを消す。残すと、推敲を頼んだときに前の suikou が読まれる。
-
 「読みやすくして」「この文章を改稿して」「構成から見直して」「この文を推敲して」と頼むと、エージェントが kaikou を読んで文章を直す。「調べた結果をまとめて」「PR の説明を書いて」のように文章を書く仕事を頼むと、スキルの名前を出さなくても kikou を読んでから書く。
 
 ## 更新について
@@ -39,7 +35,7 @@ cp -R suikou/skills/* ~/.claude/skills/
 
 ## 謝辞
 
-kaikou の文ごとの直しの一部は、nanaism さんの [yomiyasu](https://github.com/nanaism/yomiyasu)（MIT ライセンス）に学んで足した。どの項目かは [docs/design.md](docs/design.md) に、著作権の表示は [NOTICE.md](NOTICE.md) にある。
+kaikou が1文ずつ確かめる項目のうち6つは、nanaism さんの [yomiyasu](https://github.com/nanaism/yomiyasu)（MIT ライセンス）を参考にして加えた。どの項目かは [docs/design.md](docs/design.md) に、著作権の表示は [NOTICE.md](NOTICE.md) にある。
 
 ## ライセンス
 
